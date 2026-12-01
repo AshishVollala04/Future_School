@@ -7,6 +7,7 @@ import { SchoolProfile } from '../types/school';
 import { Result } from '../types/session';
 import { MOCK_SCHOOL_PROFILES } from '../mock/schools';
 import { USE_BACKEND } from '../app/backendConfig';
+import { onStaffDataChanged } from '../app/staffEvents';
 import { api } from './api/http';
 
 export interface SchoolProfileService {
@@ -22,11 +23,30 @@ export class MockSchoolProfileService implements SchoolProfileService {
 }
 
 export class ApiSchoolProfileService implements SchoolProfileService {
-  getProfile(_schoolId: string): Promise<Result<SchoolProfile>> {
-    return api.get<SchoolProfile>('/api/schools/current');
+  private inflight: { key: string; at: number; promise: Promise<Result<SchoolProfile>> } | null = null;
+  private subscribed = false;
+
+  getProfile(schoolId: string): Promise<Result<SchoolProfile>> {
+    if (!this.subscribed) {
+      this.subscribed = true;
+      onStaffDataChanged(() => {
+        this.inflight = null;
+      });
+    }
+    const now = Date.now();
+    if (this.inflight && this.inflight.key === schoolId && now - this.inflight.at < 3000) {
+      return this.inflight.promise;
+    }
+    const promise = api.get<SchoolProfile>('/api/schools/current').then(r => {
+      if (!r.ok && this.inflight?.promise === promise) this.inflight = null;
+      return r;
+    });
+    this.inflight = { key: schoolId, at: now, promise };
+    return promise;
   }
 
-  updateProfile(body: { name?: string; address?: string; phone?: string; email?: string; lateFeePolicy?: string }): Promise<Result<SchoolProfile>> {
+  async updateProfile(body: { name?: string; address?: string; phone?: string; email?: string; lateFeePolicy?: string }): Promise<Result<SchoolProfile>> {
+    this.inflight = null;
     return api.put<SchoolProfile>('/api/schools/current', body);
   }
 }

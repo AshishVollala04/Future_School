@@ -122,7 +122,7 @@ export const StaffShell: React.FC<StaffShellProps> = ({ groups, bottom, roleLabe
 
       <div className="flex max-w-[1400px] mx-auto">
         <aside className="hidden lg:block w-[272px] shrink-0 border-r border-slate-200 bg-white min-h-[calc(100dvh-4rem)] p-3">{nav(groups)}</aside>
-        <main className="flex-1 min-w-0 p-4 sm:p-6 pb-36 lg:pb-8" key={`${session?.role}:${session?.schoolId}`}>
+        <main className="flex-1 min-w-0 px-4 sm:px-6 pt-4 sm:pt-6 pb-32 lg:pb-8" key={`${session?.role}:${session?.schoolId}`}>
           {tenant.status === 'loading' ? <LoadingBlock /> : tenant.status === 'error' ? <ErrorState message={tenant.error} onRetry={reloadTenant} /> : (
             <Suspense fallback={<LoadingBlock />}>
               <div key={location.pathname} className="fs-rise"><Outlet /></div>
