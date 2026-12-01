@@ -28,7 +28,7 @@ const TONE: Record<ChangeStatus, 'neutral' | 'warning' | 'info' | 'danger' | 'su
 };
 
 export const PrincipalRequests: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const scope = useScope();
   const { promptSensitiveActionAuth } = useAuth();
   const q = useQuery(() => governanceService.listForPrincipal(scope), [scope.schoolId]);
@@ -94,7 +94,12 @@ export const PrincipalRequests: React.FC = () => {
             <button key={r.id} onClick={() => setOpen(r)} className="w-full p-3.5 flex flex-col sm:flex-row sm:items-center gap-2 text-left hover:bg-slate-50">
               <span className="flex-1 min-w-0">
                 <span className="block font-semibold">{r.title}</span>
-                <span className="block text-sm text-slate-500">{t('principal.req.preparedBy', { name: r.preparedByName, kind: r.kind.replace(/_/g, ' ').toLowerCase() })}</span>
+                <span className="block text-sm text-slate-500">
+                  {t('principal.req.preparedBy', {
+                    name: r.preparedByName,
+                    kind: t(`principal.req.kind.${r.kind}`, { defaultValue: r.kind.replace(/_/g, ' ').toLowerCase() })
+                  })}
+                </span>
               </span>
               {r.validationIssues.length > 0 && r.status === 'PENDING_APPROVAL' && <Pill tone="danger">{t('principal.req.issues', { count: r.validationIssues.length })}</Pill>}
               <Pill tone={TONE[r.status]}>{statusLabel(r.status)}</Pill>
@@ -122,7 +127,10 @@ export const PrincipalRequests: React.FC = () => {
               <p className="font-semibold mb-1">{t('principal.req.history')}</p>
               <ul className="space-y-0.5 text-slate-600">
                 {open.history.map((h, i) => (
-                  <li key={i}>{formatDateTime(h.at)} · {h.action.replace(/_/g, ' ').toLowerCase()}{h.note ? ` · ${h.note}` : ''}</li>
+                  <li key={i}>
+                    {formatDateTime(h.at, i18n.language)} · {t(`principal.req.action.${h.action}`, { defaultValue: h.action.replace(/_/g, ' ').toLowerCase() })}
+                    {h.note ? ` · ${h.note}` : ''}
+                  </li>
                 ))}
               </ul>
             </div>

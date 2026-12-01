@@ -59,6 +59,25 @@ export const PrimaryButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElemen
   </button>
 );
 
+export const SlowServerHint: React.FC<{ active: boolean; delayMs?: number }> = ({ active, delayMs = 4000 }) => {
+  const { t } = useTranslation();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlow(true), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [active, delayMs]);
+  if (!slow) return null;
+  return (
+    <p role="status" className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-center">
+      {t('login.wakingServer')}
+    </p>
+  );
+};
+
 export const LinkButton: React.FC<React.ButtonHTMLAttributes<HTMLButtonElement>> = ({ className = '', ...rest }) => (
   <button
     type="button"

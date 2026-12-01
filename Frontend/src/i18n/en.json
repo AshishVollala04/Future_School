@@ -147,7 +147,8 @@
     "adminApp": "Administration",
     "taglineStaff": "For teachers, the Principal and the school office",
     "useStaffApp": "This app is for parents. Teachers and school staff: please use the FutureSchool Administration app.",
-    "useParentApp": "This app is for school staff. Parents: please use the FutureSchool app."
+    "useParentApp": "This app is for school staff. Parents: please use the FutureSchool app.",
+    "wakingServer": "Starting up the school server — first sign-in can take about 30 seconds…"
   },
   "parent": {
     "activeChild": "Active child",
@@ -477,6 +478,7 @@
       "teaching": "My Teaching",
       "overview": "Today at a glance",
       "home": "Action required & overview",
+      "academics": "Academic overview",
       "hallTickets": "Hall tickets",
       "alerts": "WhatsApp alerts",
       "reportCards": "Report cards",
@@ -496,6 +498,7 @@
       "noteReturn": "Note (required to return)",
       "noteReject": "Note (required to reject)",
       "noteReturnOrReject": "Note (required to return or reject)",
+      "noteMin": "Please enter a note of at least 5 characters.",
       "cancel": "Cancel"
     },
     "home": {
@@ -541,12 +544,14 @@
       "outstanding": "Outstanding",
       "overdue": "Overdue",
       "concessions": "Concessions",
-      "pctNet": "{{pct}}% of net dues"
+      "pctNet": "{{pct}}% of net dues",
+      "term": "Term {{n}}"
     },
     "cards": {
       "title": "Report card approvals",
       "subtitle": "Approve or return each card. Class Teachers publish after every card in the class is approved.",
       "none": "No report cards waiting",
+      "nonePending": "All submitted report cards have been reviewed",
       "approveAll": "Approve all {{count}}",
       "waiting": "Waiting",
       "approved": "Approved",
@@ -559,8 +564,20 @@
       "title": "Published-mark corrections",
       "subtitle": "Subject Teacher raises, Class Teacher verifies, you approve, Class Teacher republishes. The old version stays as SUPERSEDED.",
       "none": "No corrections",
+      "nonePending": "No corrections waiting for your approval",
       "waitingForYou": "Waiting for you",
       "approvedRepublish": "Approved · to republish",
+      "field": {
+        "internal": "internal",
+        "external": "external"
+      },
+      "action": {
+        "RAISED": "raised",
+        "VERIFIED": "verified",
+        "APPROVED": "approved",
+        "REJECTED": "rejected",
+        "REPUBLISHED": "republished"
+      },
       "status": {
         "REJECTED": "rejected",
         "APPROVED": "approved",
@@ -574,6 +591,7 @@
       "title": "Teacher leave",
       "subtitle": "After approval, the Admin arranges substitution and the timetable change.",
       "none": "No teacher leave requests",
+      "nonePending": "No pending teacher leave requests",
       "substitution": "Substitution: {{note}}",
       "status": {
         "PENDING": "pending",
@@ -600,6 +618,24 @@
       "validation": "Validation",
       "history": "History",
       "sensitive": "Approve: {{title}}",
+      "kind": {
+        "FEE_CONCESSION": "fee concession",
+        "REFUND": "refund",
+        "LATE_FEE_WAIVER": "late fee waiver",
+        "EXAM_SCHEDULE": "exam schedule",
+        "FEE_STRUCTURE": "fee structure",
+        "CLEARANCE_RULE": "clearance rule"
+      },
+      "action": {
+        "PREPARED": "prepared",
+        "EDITED": "edited",
+        "SUBMITTED": "submitted",
+        "APPROVED": "approved",
+        "RETURNED": "returned",
+        "REJECTED": "rejected",
+        "EXECUTED": "executed",
+        "EXECUTION_BLOCKED": "execution blocked"
+      },
       "status": {
         "DRAFT": "Draft",
         "PENDING_APPROVAL": "Waiting for you",
@@ -615,6 +651,11 @@
       "subtitle": "Class Teachers release hall tickets after fee clearance. Use the override only in exceptional cases.",
       "classLabel": "Class",
       "classOption": "Class {{grade}}-{{section}} · {{teacher}}",
+      "noClasses": "No classes found",
+      "noExam": "No upcoming exam for this class",
+      "summaryStudents": "{{count}} students",
+      "summaryCleared": "{{count}} fee cleared",
+      "summaryReleased": "{{count}} released",
       "colStudent": "Student",
       "colFee": "Fee clearance",
       "colRelease": "Release",
@@ -623,6 +664,7 @@
       "override": "Override",
       "classTeacher": "Class Teacher",
       "emergency": "Emergency override",
+      "overrideBlocked": "Fees due",
       "modalDesc": "{{name}} ({{exam}}). Fees are cleared but the Class Teacher has not released the ticket. This is recorded in the audit log with your reason.",
       "reasonLabel": "Reason (required)",
       "confirmOtp": "Confirm with OTP",
@@ -632,6 +674,7 @@
     },
     "owner": {
       "title": "Today at a glance",
+      "attendanceOnly": "Attendance view only. Financial totals require Finance permission.",
       "branches": "{{count}} branches",
       "refresh": "Refresh",
       "refreshing": "Refreshing…",
@@ -666,6 +709,48 @@
       "searchClass": "Search class or teacher",
       "noMatch": "No class matches",
       "hallStatus": "{{exam}}: {{released}}/{{total}} released"
+    }
+  },
+  "alerts": {
+    "title": "WhatsApp alerts",
+    "subtitle": "Parents hear about an absence the same morning, and about overdue fees when the office sends a reminder.",
+    "connectedTitle": "WhatsApp is connected.",
+    "connectedBody": "Alerts are delivered from the school's WhatsApp Business number.",
+    "notConnectedTitle": "WhatsApp is not connected yet.",
+    "notConnectedBody": "Alerts are recorded below exactly as parents would get them, but nothing is delivered until the school's WhatsApp Business number is set up.",
+    "statSent": "Sent today",
+    "statWaiting": "Waiting",
+    "statFailed": "Failed",
+    "statRecorded": "Recorded only",
+    "statNotSent": "Not sent",
+    "settingsTitle": "Settings",
+    "absenceLabel": "Absence alerts",
+    "absenceHint": "Sent {{minutes}} minutes after the class teacher saves today's register, so a wrong mark can be fixed first. Not sent for approved leave.",
+    "feeLabel": "Fee reminders",
+    "feeHint": "Only for overdue fees, and at most once a day per child.",
+    "adminOnly": "Only the Admin changes these settings.",
+    "feeTitle": "Fee reminders",
+    "feeSendDesc": "Sends one WhatsApp message to each family with an overdue fee. Parents who turned alerts off are skipped.",
+    "sending": "Sending…",
+    "sendOverdueBtn": "Remind families with overdue fees",
+    "runSummary": "{{queued}} reminder(s) queued, {{skipped}} not sent (no mobile or opted out), {{alreadyToday}} already reminded today.",
+    "recentTitle": "Recent alerts",
+    "filterAll": "All",
+    "noneTitle": "No alerts yet",
+    "noneHint": "Absence alerts appear here when today's register is saved.",
+    "metaTo": "To {{mobile}} · {{at}}",
+    "metaSent": " · sent {{at}}",
+    "kind": {
+      "ABSENT": "Absent today",
+      "FEE_DUE": "Fee overdue"
+    },
+    "status": {
+      "QUEUED": "Waiting to send",
+      "SENT": "Sent",
+      "FAILED": "Failed",
+      "LOGGED": "Recorded, not sent",
+      "CANCELLED": "Cancelled",
+      "SKIPPED": "Not sent"
     }
   }
 }

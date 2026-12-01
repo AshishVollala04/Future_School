@@ -83,6 +83,7 @@ function toChallenge(c: ChallengeDto): OtpChallenge {
 export class ApiAuthService implements AuthService {
   readonly isMock = false;
   private stepUps = new Map<string, { purpose: StepUpPurpose; sessionId: string; expiresAt: number }>();
+  private idpProvidersPromise: Promise<IdentityProvider[]> | null = null;
 
   constructor(private readonly baseUrl: string) {}
 
@@ -281,15 +282,20 @@ export class ApiAuthService implements AuthService {
       .then(r => (r.ok ? { ok: true as const, data: { ticket: r.data.ticket, secondFactor: toChallenge(r.data.secondFactor) } } : r));
   }
 
-  async getIdpProviders(): Promise<IdentityProvider[]> {
-    try {
-      const res = await fetch(`${this.baseUrl}/api/auth/idp/providers`);
-      if (!res.ok) return [];
-      const d = await res.json();
-      return Array.isArray(d.providers) ? d.providers.filter((p: string) => p === 'MICROSOFT' || p === 'GOOGLE') : [];
-    } catch {
-      return [];
-    }
+  getIdpProviders(): Promise<IdentityProvider[]> {
+    if (this.idpProvidersPromise) return this.idpProvidersPromise;
+    const p = fetch(`${this.baseUrl}/api/auth/idp/providers`)
+      .then(async res => {
+        if (!res.ok) throw new Error('idp_providers_error');
+        const d = await res.json();
+        return Array.isArray(d.providers) ? d.providers.filter((x: string) => x === 'MICROSOFT' || x === 'GOOGLE') : [];
+      })
+      .catch(() => {
+        if (this.idpProvidersPromise === p) this.idpProvidersPromise = null;
+        return [] as IdentityProvider[];
+      });
+    this.idpProvidersPromise = p;
+    return p;
   }
 
   async beginPasswordSignIn(email: string, password: string, inviteToken?: string): Promise<Result<StaffFirstFactor>> {

@@ -4,6 +4,7 @@
  * Honest status: with no WhatsApp account connected nothing is delivered, and the page says so.
  */
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { BellRing, CheckCircle2, MessageCircle, Send, TriangleAlert } from 'lucide-react';
 import { useScope } from '../../../hooks/useScope';
 import { useQuery } from '../../../hooks/useQuery';
@@ -13,16 +14,14 @@ import { EmptyState, ErrorState, LoadingBlock, Panel, Pill, Section } from '../.
 import { ErrorBox } from '../../auth/authUi';
 import { formatDateTime } from '../../../utils/date';
 
-const STATUS: Record<AlertStatus, { label: string; tone: 'neutral' | 'warning' | 'info' | 'danger' | 'success' }> = {
-  QUEUED: { label: 'Waiting to send', tone: 'info' },
-  SENT: { label: 'Sent', tone: 'success' },
-  FAILED: { label: 'Failed', tone: 'danger' },
-  LOGGED: { label: 'Recorded, not sent', tone: 'warning' },
-  CANCELLED: { label: 'Cancelled', tone: 'neutral' },
-  SKIPPED: { label: 'Not sent', tone: 'neutral' }
+const STATUS_TONE: Record<AlertStatus, 'neutral' | 'warning' | 'info' | 'danger' | 'success'> = {
+  QUEUED: 'info',
+  SENT: 'success',
+  FAILED: 'danger',
+  LOGGED: 'warning',
+  CANCELLED: 'neutral',
+  SKIPPED: 'neutral'
 };
-
-const KIND = { ABSENT: 'Absent today', FEE_DUE: 'Fee overdue' };
 
 const Toggle: React.FC<{ on: boolean; disabled?: boolean; onChange: (v: boolean) => void; label: string; hint: string }> = ({ on, disabled, onChange, label, hint }) => (
   <label className={`flex items-start justify-between gap-4 p-3.5 ${disabled ? 'opacity-60' : 'cursor-pointer'}`}>
@@ -45,6 +44,7 @@ const Toggle: React.FC<{ on: boolean; disabled?: boolean; onChange: (v: boolean)
 );
 
 export const AdminAlerts: React.FC = () => {
+  const { t: tr, i18n } = useTranslation();
   const scope = useScope();
   const q = useQuery(() => alertService.overview(), [scope.schoolId]);
   const access = useQuery(() => adminService.getAccess(scope), [scope.schoolId, scope.userId]);
@@ -77,26 +77,25 @@ export const AdminAlerts: React.FC = () => {
   if (q.status === 'error') return <ErrorState message={q.error} onRetry={q.reload} />;
   const o = q.data;
   const shown = o.recent.filter(a => filter === 'ALL' || a.kind === filter);
-  const t = o.today;
+  const counts = o.today;
 
   return (
     <div className="space-y-6 max-w-4xl xl:max-w-6xl">
       <div>
-        <h1 className="text-xl font-bold flex items-center gap-2"><MessageCircle className="w-5 h-5 text-emerald-600" /> WhatsApp alerts</h1>
-        <p className="text-sm text-slate-600">Parents hear about an absence the same morning, and about overdue fees when the office sends a reminder.</p>
+        <h1 className="text-xl font-bold flex items-center gap-2"><MessageCircle className="w-5 h-5 text-emerald-600" /> {tr('alerts.title')}</h1>
+        <p className="text-sm text-slate-600">{tr('alerts.subtitle')}</p>
       </div>
 
       {o.connected ? (
         <Panel className="p-4 flex items-start gap-3 border-emerald-200 bg-emerald-50">
-          <CheckCircle2 className="w-5 h-5 text-emerald-700 mt-0.5" />
-          <p className="text-sm text-emerald-900"><b>WhatsApp is connected.</b> Alerts are delivered from the school's WhatsApp Business number.</p>
+          <CheckCircle2 className="w-5 h-5 text-emerald-700 mt-0.5 shrink-0" />
+          <p className="text-sm text-emerald-900"><b>{tr('alerts.connectedTitle')}</b> {tr('alerts.connectedBody')}</p>
         </Panel>
       ) : (
         <Panel className="p-4 flex items-start gap-3 border-amber-200 bg-amber-50">
-          <TriangleAlert className="w-5 h-5 text-amber-700 mt-0.5" />
+          <TriangleAlert className="w-5 h-5 text-amber-700 mt-0.5 shrink-0" />
           <p className="text-sm text-amber-900">
-            <b>WhatsApp is not connected yet.</b> Alerts are recorded below exactly as parents would get them, but <b>nothing is delivered</b> until the school's
-            WhatsApp Business number is set up.
+            <b>{tr('alerts.notConnectedTitle')}</b> {tr('alerts.notConnectedBody')}
           </p>
         </Panel>
       )}
@@ -105,10 +104,10 @@ export const AdminAlerts: React.FC = () => {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { k: 'Sent today', v: t.SENT ?? 0 },
-          { k: 'Waiting', v: t.QUEUED ?? 0 },
-          { k: o.connected ? 'Failed' : 'Recorded only', v: o.connected ? (t.FAILED ?? 0) : (t.LOGGED ?? 0) },
-          { k: 'Not sent', v: (t.SKIPPED ?? 0) + (t.CANCELLED ?? 0) }
+          { k: tr('alerts.statSent'), v: counts.SENT ?? 0 },
+          { k: tr('alerts.statWaiting'), v: counts.QUEUED ?? 0 },
+          { k: o.connected ? tr('alerts.statFailed') : tr('alerts.statRecorded'), v: o.connected ? (counts.FAILED ?? 0) : (counts.LOGGED ?? 0) },
+          { k: tr('alerts.statNotSent'), v: (counts.SKIPPED ?? 0) + (counts.CANCELLED ?? 0) }
         ].map(x => (
           <Panel key={x.k} className="p-4">
             <p className="text-2xl font-extrabold tabular-nums">{x.v}</p>
@@ -117,41 +116,41 @@ export const AdminAlerts: React.FC = () => {
         ))}
       </div>
 
-      <Section title="Settings">
+      <Section title={tr('alerts.settingsTitle')}>
         <Panel className="divide-y divide-slate-100">
           <Toggle
-            label="Absence alerts"
-            hint={`Sent ${o.holdMinutes} minutes after the class teacher saves today's register, so a wrong mark can be fixed first. Not sent for approved leave.`}
+            label={tr('alerts.absenceLabel')}
+            hint={tr('alerts.absenceHint', { minutes: o.holdMinutes })}
             on={o.absenceAlerts}
             disabled={!isAdmin}
             onChange={v => change({ absenceAlerts: v })}
           />
           <Toggle
-            label="Fee reminders"
-            hint="Only for overdue fees, and at most once a day per child."
+            label={tr('alerts.feeLabel')}
+            hint={tr('alerts.feeHint')}
             on={o.feeReminders}
             disabled={!isAdmin}
             onChange={v => change({ feeReminders: v })}
           />
         </Panel>
-        {!isAdmin && <p className="mt-2 text-xs text-slate-500">Only the Admin changes these settings.</p>}
+        {!isAdmin && <p className="mt-2 text-xs text-slate-500">{tr('alerts.adminOnly')}</p>}
       </Section>
 
       {finance && (
-        <Section title="Fee reminders">
+        <Section title={tr('alerts.feeTitle')}>
           <Panel className="p-4 space-y-3">
-            <p className="text-sm text-slate-600">Sends one WhatsApp message to each family with an overdue fee. Parents who turned alerts off are skipped.</p>
+            <p className="text-sm text-slate-600">{tr('alerts.feeSendDesc')}</p>
             <button
               type="button"
               onClick={remind}
               disabled={busy || !o.feeReminders}
               className="min-h-11 px-4 rounded-xl bg-blue-700 text-white font-semibold inline-flex items-center gap-2 disabled:opacity-50"
             >
-              <Send className="w-4 h-4" /> {busy ? 'Sending…' : 'Remind families with overdue fees'}
+              <Send className="w-4 h-4" /> {busy ? tr('alerts.sending') : tr('alerts.sendOverdueBtn')}
             </button>
             {run && (
               <p className="text-sm">
-                {run.queued} reminder(s) queued, {run.skipped} not sent (no mobile or opted out), {run.alreadyToday} already reminded today.
+                {tr('alerts.runSummary', { queued: run.queued, skipped: run.skipped, alreadyToday: run.alreadyToday })}
                 {run.note && <span className="block text-amber-800 mt-1">{run.note}</span>}
               </p>
             )}
@@ -160,31 +159,32 @@ export const AdminAlerts: React.FC = () => {
       )}
 
       <Section
-        title="Recent alerts"
+        title={tr('alerts.recentTitle')}
         action={
           <div className="flex gap-1 text-sm">
             {(['ALL', 'ABSENT', 'FEE_DUE'] as const).map(f => (
               <button key={f} onClick={() => setFilter(f)} className={`px-3 py-1.5 rounded-lg font-medium ${filter === f ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
-                {f === 'ALL' ? 'All' : KIND[f]}
+                {f === 'ALL' ? tr('alerts.filterAll') : tr(`alerts.kind.${f}`)}
               </button>
             ))}
           </div>
         }
       >
         {shown.length === 0 ? (
-          <EmptyState title="No alerts yet" hint="Absence alerts appear here when today's register is saved." icon={<BellRing className="w-6 h-6" />} />
+          <EmptyState title={tr('alerts.noneTitle')} hint={tr('alerts.noneHint')} icon={<BellRing className="w-6 h-6" />} />
         ) : (
           <ul className="space-y-2">
             {shown.map(a => (
               <li key={a.id}>
                 <Panel className="p-3.5 space-y-1.5">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-semibold">{a.studentName} · <span className="text-slate-600 font-medium">{KIND[a.kind]}</span></p>
-                    <Pill tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Pill>
+                    <p className="font-semibold">{a.studentName} · <span className="text-slate-600 font-medium">{tr(`alerts.kind.${a.kind}`, { defaultValue: a.kind })}</span></p>
+                    <Pill tone={STATUS_TONE[a.status]}>{tr(`alerts.status.${a.status}`)}</Pill>
                   </div>
                   <p className="text-sm text-slate-700 bg-emerald-50/60 border border-emerald-100 rounded-xl px-3 py-2">{a.preview}</p>
                   <p className="text-xs text-slate-500">
-                    To {a.mobile} · {formatDateTime(a.createdAt)}{a.sentAt ? ` · sent ${formatDateTime(a.sentAt)}` : ''}
+                    {tr('alerts.metaTo', { mobile: a.mobile, at: formatDateTime(a.createdAt, i18n.language) })}
+                    {a.sentAt ? tr('alerts.metaSent', { at: formatDateTime(a.sentAt, i18n.language) }) : ''}
                   </p>
                   {a.error && <p className="text-xs text-slate-600">{a.error}</p>}
                 </Panel>

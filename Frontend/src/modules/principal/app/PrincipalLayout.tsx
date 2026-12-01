@@ -4,36 +4,20 @@
  * The numbers beside "Approvals" reload after every approve / reject / return and on every page change,
  * so a count disappears as soon as the Principal acts on it.
  */
-import React, { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { LayoutDashboard, MessageCircle, Award, ClipboardCheck, FileEdit, Home, NotebookPen, ShieldAlert, Users } from 'lucide-react';
+import { Award, BookOpenCheck, ClipboardCheck, FileEdit, Home, LayoutDashboard, MessageCircle, NotebookPen, ShieldAlert, Users } from 'lucide-react';
 import { StaffShell, StaffNavGroup, StaffNavItem } from '../../../components/layout/StaffShell';
 import { useScope } from '../../../hooks/useScope';
 import { useQuery } from '../../../hooks/useQuery';
 import { staffService } from '../../../services/staffService';
 import { academicsService } from '../../../services/academicsService';
-import { onStaffDataChanged } from '../../../app/staffEvents';
 
 export const PrincipalLayout: React.FC = () => {
   const { t } = useTranslation();
   const scope = useScope();
-  const location = useLocation();
-  const ov = useQuery(() => staffService.getOverview(scope), [scope.schoolId]);
+  const ov = useQuery(() => staffService.getOverview(scope), [scope.schoolId], { refreshOnDataChange: true, refreshIntervalMs: 60_000 });
   const assignments = useQuery(() => academicsService.getTeacherAssignments(scope), [scope.schoolId, scope.userId]);
-
-  // Reload the counts when the Principal acts on something...
-  const reloadOverview = ov.reload;
-  useEffect(() => onStaffDataChanged(reloadOverview), [reloadOverview]);
-  // ...and whenever they move to another page (skips the first render: the query is already loading).
-  const firstRender = useRef(true);
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
-    reloadOverview();
-  }, [location.pathname, reloadOverview]);
 
   const c = ov.data?.counts;
   const groups: StaffNavGroup[] = [
@@ -42,6 +26,7 @@ export const PrincipalLayout: React.FC = () => {
       items: [
         { to: '/principal/overview', label: t('principal.nav.overview'), icon: LayoutDashboard },
         { to: '/principal/home', label: t('principal.nav.home'), icon: Home },
+        { to: '/principal/academics', label: t('principal.nav.academics'), icon: BookOpenCheck },
         { to: '/principal/hall-tickets', label: t('principal.nav.hallTickets'), icon: ShieldAlert },
         { to: '/principal/alerts', label: t('principal.nav.alerts'), icon: MessageCircle }
       ]
@@ -70,14 +55,6 @@ export const PrincipalLayout: React.FC = () => {
     { to: '/principal/requests', label: t('principal.nav.bottomRequests'), icon: ClipboardCheck },
     { to: '/principal/hall-tickets', label: t('principal.nav.hallTickets'), icon: ShieldAlert }
   ];
-  // Mobile menu (top-left button): everything except the approvals, which are the quick cards on the home page.
-  // The desktop sidebar keeps the full list.
-  // Approvals and hall tickets are quick cards on the home page, so the phone menu leaves them out.
-  const approvalPaths = new Set([...groups[1].items.map(i => i.to), '/principal/hall-tickets']);
-  const drawerGroups: StaffNavGroup[] = groups
-    .map(g => ({ ...g, items: g.items.filter(i => !approvalPaths.has(i.to)) }))
-    .filter(g => g.items.length > 0);
-  return (
-    <StaffShell groups={groups} drawerGroups={drawerGroups} bottom={bottom} showMoreInBottomNav={false} roleLabel={t('principal.role')} />
-  );
+  // Keep the full navigation in the mobile/tablet drawer so approvals, hall tickets, and academics stay reachable.
+  return <StaffShell groups={groups} drawerGroups={groups} bottom={bottom} showMoreInBottomNav={false} roleLabel={t('principal.role')} />;
 };

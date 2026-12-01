@@ -23,7 +23,7 @@ const Stat: React.FC<{ label: string; value: string; hint?: string }> = ({ label
 );
 
 export const PrincipalHome: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const scope = useScope();
   const q = useQuery(() => staffService.getOverview(scope), [scope.schoolId]);
   const reload = q.reload;
@@ -62,7 +62,7 @@ export const PrincipalHome: React.FC = () => {
             : t('principal.home.noUpcomingExam')} />
       </div>
 
-      <Section title={t('principal.home.todaySchool', { date: formatDate(o.attendance.date) })}>
+      <Section title={t('principal.home.todaySchool', { date: formatDate(o.attendance.date, i18n.language) })}>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           <Stat label={t('principal.home.morningRegisters')} value={`${o.attendance.morningTaken}/${o.attendance.classesTotal}`} hint={t('principal.home.classesRecorded')} />
           <Stat label={t('principal.home.afternoonRegisters')} value={`${o.attendance.afternoonTaken}/${o.attendance.classesTotal}`} hint={t('principal.home.classesRecorded')} />
@@ -91,17 +91,21 @@ export const PrincipalHome: React.FC = () => {
           <Stat label={t('principal.home.concessions')} value={formatINR(o.finance.concession)} />
         </div>
         <Panel className="p-3.5 space-y-2.5">
-          {o.finance.byInstalment.map(i => (
-            <div key={i.label}>
-              <div className="flex justify-between text-sm">
-                <span>{i.label}</span>
-                <span className="font-mono text-slate-600">{formatINR(i.collected)} / {formatINR(i.due)}</span>
+          {o.finance.byInstalment.map(i => {
+            const termMatch = /^Term\s+(\d+)$/i.exec(i.label.trim());
+            const label = termMatch ? t('principal.home.term', { n: termMatch[1] }) : i.label;
+            return (
+              <div key={i.label}>
+                <div className="flex justify-between text-sm">
+                  <span>{label}</span>
+                  <span className="font-mono text-slate-600">{formatINR(i.collected)} / {formatINR(i.due)}</span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden mt-1" role="progressbar" aria-valuenow={pct(i.collected, i.due)} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-full bg-blue-600" style={{ width: `${pct(i.collected, i.due)}%` }} />
+                </div>
               </div>
-              <div className="h-2 rounded-full bg-slate-100 overflow-hidden mt-1" role="progressbar" aria-valuenow={pct(i.collected, i.due)} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full bg-blue-600" style={{ width: `${pct(i.collected, i.due)}%` }} />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </Panel>
       </Section>
     </div>

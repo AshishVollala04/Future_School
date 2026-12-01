@@ -19,12 +19,19 @@ export const PrincipalAcademics: React.FC = () => {
   const reload = q.reload;
   useEffect(() => onStaffDataChanged(reload), [reload]);
   const [search, setSearch] = useState('');
+  const [exam, setExam] = useState<string>('ALL');
+
+  const assessments = useMemo(
+    () => Array.from(new Set((q.data?.academics ?? []).map(a => a.assessment))),
+    [q.data]
+  );
 
   const rows = useMemo(() => {
     const all = q.data?.academics ?? [];
+    const byExam = exam === 'ALL' ? all : all.filter(a => a.assessment === exam);
     const s = search.trim().toLowerCase();
-    return s ? all.filter(a => `${a.classLabel} ${a.classTeacher} ${a.assessment}`.toLowerCase().includes(s)) : all;
-  }, [q.data, search]);
+    return s ? byExam.filter(a => `${a.classLabel} ${a.classTeacher} ${a.assessment}`.toLowerCase().includes(s)) : byExam;
+  }, [q.data, search, exam]);
 
   if (q.status === 'loading') return <LoadingBlock />;
   if (q.status === 'error') return <ErrorState message={q.error} onRetry={q.reload} />;
@@ -32,25 +39,52 @@ export const PrincipalAcademics: React.FC = () => {
   const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
   const cardTone = (k: string) => (k === 'APPROVED' ? 'success' : k === 'RETURNED' ? 'danger' : k === 'SUBMITTED' ? 'info' : 'neutral');
   const cardLabel = (k: string, n: number) => `${n} ${t(`principal.home.cardStatus.${k}`, { defaultValue: k.toLowerCase() })}`;
+  const publishedCount = rows.filter(a => a.published).length;
 
   return (
-    <div className="space-y-4 max-w-5xl xl:max-w-6xl">
-      <h1 className="text-xl font-bold">{t('principal.home.academicOverview')}</h1>
+    <div className="space-y-4 max-w-5xl xl:max-w-6xl pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-bold">{t('principal.home.academicOverview')}</h1>
+        {rows.length > 0 && <Pill tone="info">{t('principal.quick.academicStatus', { published: publishedCount, total: rows.length })}</Pill>}
+      </div>
 
       {q.data.academics.length === 0 ? (
         <EmptyState title={t('principal.home.noAssessments')} />
       ) : (
         <>
-          <label className="relative block max-w-sm">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder={t('principal.quick.searchClass')}
-              aria-label={t('principal.quick.searchClass')}
-              className={`${inputClass} pl-9`}
-            />
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="relative block flex-1 min-w-[220px] max-w-sm">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
+              <input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder={t('principal.quick.searchClass')}
+                aria-label={t('principal.quick.searchClass')}
+                className={`${inputClass} pl-9`}
+              />
+            </label>
+            {assessments.length > 1 && (
+              <div className="flex flex-wrap gap-1 p-1 rounded-xl bg-slate-200/70">
+                <button
+                  type="button"
+                  onClick={() => setExam('ALL')}
+                  className={`min-h-10 px-3 rounded-lg text-sm font-semibold ${exam === 'ALL' ? 'bg-white text-blue-800 shadow-sm' : 'text-slate-600'}`}
+                >
+                  {t('principal.req.filterAll')}
+                </button>
+                {assessments.map(a => (
+                  <button
+                    key={a}
+                    type="button"
+                    onClick={() => setExam(a)}
+                    className={`min-h-10 px-3 rounded-lg text-sm font-semibold ${exam === a ? 'bg-white text-blue-800 shadow-sm' : 'text-slate-600'}`}
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           {rows.length === 0 ? (
             <EmptyState title={t('principal.quick.noMatch')} />

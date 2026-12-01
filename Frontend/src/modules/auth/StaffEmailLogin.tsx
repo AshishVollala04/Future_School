@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, MailCheck } from 'lucide-react';
 import { authService, IdentityProvider } from '../../services/authService';
 import { AuthSession, InvitationView, OtpChallenge, StaffVerification } from '../../types/session';
-import { ErrorBox, LinkButton, MembershipPicker, OtpField, PrimaryButton, inputClass } from './authUi';
+import { ErrorBox, LinkButton, MembershipPicker, OtpField, PrimaryButton, SlowServerHint, inputClass } from './authUi';
 import { IDP_HANDOFF_KEY } from './IdpCallback';
 
 /** Back from Microsoft/Google: the email-code step (or an error) left by IdpCallback. Read once. */
@@ -181,6 +181,7 @@ export const StaffEmailLogin: React.FC<{
         <PrimaryButton type="submit" loading={busy === 'OTP' || Boolean(busy?.startsWith('MEM'))} disabled={code.length !== 6}>
           {t('login.verify')}
         </PrimaryButton>
+        <SlowServerHint active={Boolean(busy)} />
         <LinkButton onClick={reset}>{t('login.cancel')}</LinkButton>
       </form>
     );
@@ -219,6 +220,7 @@ export const StaffEmailLogin: React.FC<{
         <PrimaryButton type="submit" loading={busy === 'PASSWORD'} disabled={!password}>
           {t('login.continue')}
         </PrimaryButton>
+        <SlowServerHint active={Boolean(busy)} />
         <LinkButton onClick={reset}>{t('login.back')}</LinkButton>
       </form>
     );

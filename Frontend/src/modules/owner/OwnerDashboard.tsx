@@ -109,7 +109,7 @@ const BranchView: React.FC<{ b: Branch; showName: boolean }> = ({ b, showName })
             )}
           </Panel>
         ) : (
-          <p className="text-xs text-slate-500">Attendance view only. Financial totals require Finance permission.</p>
+          <p className="text-xs text-slate-500">{t('principal.owner.attendanceOnly')}</p>
         )}
       </div>
     </section>
@@ -153,7 +153,7 @@ export const OwnerDashboard: React.FC = () => {
         <div>
           <h1 className="text-xl font-bold">{t('principal.owner.title')}</h1>
           <p className="text-sm text-slate-600">
-            {formatDate(o.date)} · {many ? t('principal.owner.branches', { count: o.branches.length }) : o.branches[0]?.schoolName}
+            {formatDate(o.date, i18n.language)} · {many ? t('principal.owner.branches', { count: o.branches.length }) : o.branches[0]?.schoolName}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
