@@ -59,7 +59,7 @@ export const ParentLogin: React.FC<{ onSession: (s: AuthSession) => void }> = ({
   /** After the SMS code or the PIN-only sign-in: one child goes straight in, several show the picker. */
   const afterVerified = async (v: ParentVerification) => {
     setVerified(v);
-    if (v.children.length === 1) await pick(v.children[0], v.ticket);
+    if (v.children.length === 1) await pick(v.children[0], v.ticket, undefined, forgot, v.requiresPin);
     else setStep('CHILD');
   };
 
@@ -125,8 +125,16 @@ export const ParentLogin: React.FC<{ onSession: (s: AuthSession) => void }> = ({
     await afterVerified(r.data);
   };
 
-  const pick = async (child: ChildInfo, ticket = verified?.ticket, pinValue?: string, forgotPin = forgot) => {
+  const pick = async (child: ChildInfo, ticket = verified?.ticket, pinValue?: string, forgotPin = forgot, requiresPin = verified?.requiresPin) => {
     if (!ticket) return;
+    // The server already said a PIN is needed: ask for it without a request that can only answer 401.
+    if (requiresPin && !forgotPin && !pinValue) {
+      setError(null);
+      setChosen(child);
+      setPin('');
+      setStep('PIN');
+      return;
+    }
     setError(null);
     setBusyChild(child.id);
     const r = await authService.startParentSession(ticket, child.id, pinValue, forgotPin);
