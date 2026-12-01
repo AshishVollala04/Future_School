@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@jakarta.persistence.EntityListeners(com.futureschool.backend.security.AuthCacheEvictionListener.class)
 @Table(name = "user_accounts", indexes = {
     @Index(name = "idx_user_login_id", columnList = "login_id", unique = true),
     @Index(name = "idx_user_mobile", columnList = "mobile"),

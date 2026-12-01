@@ -151,11 +151,15 @@ class UdiseExportTest {
         assertTrue(missingText.contains("Mother tongue"), missingText);
         assertTrue(missingText.contains("District"), missingText);
 
-        // Full CSV export includes incomplete rows and escapes formula prefix
+        // Full CSV export includes incomplete rows, exposes CORS headers, and escapes formula prefix
         MvcResult fullRes = mvc.perform(get("/api/admin/udise/export.csv?classId=GVS-10-A")
+                        .header("Origin", "http://localhost:5173")
                         .header("Authorization", "Bearer " + token))
                 .andReturn();
         assertEquals(200, fullRes.getResponse().getStatus());
+        String exposed = fullRes.getResponse().getHeader("Access-Control-Expose-Headers");
+        assertNotNull(exposed, "CORS must expose custom UDISE headers");
+        assertTrue(exposed.contains("X-Udise-Row-Count"), exposed);
         String disp = fullRes.getResponse().getHeader("Content-Disposition");
         assertNotNull(disp);
         assertTrue(disp.contains("udise-students-gvs.csv"), disp);

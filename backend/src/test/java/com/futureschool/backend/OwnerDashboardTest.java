@@ -45,10 +45,18 @@ class OwnerDashboardTest {
     void overviewCountsTodaysMoneyAndAttendanceForManagedBranchesOnly() throws Exception {
         String principal = api.staff("principal@greenwoodvalley.edu.in", "Greenwood@2026", "GVS");
         String finance = api.staff("admin@greenwoodvalley.edu.in", "Greenwood@2026", "GVS");
+        String office = api.staff("office@greenwoodvalley.edu.in", "Greenwood@2026", "GVS");
         String teacher = api.teacher("9848012345", "GVS");
         assertEquals(403, api.status("/api/owner/overview", teacher));
 
+        // REPORTS-only admin (no FINANCE permission) sees attendance only with money redacted
+        JsonNode officeOverview = api.getJson("/api/owner/overview", office);
+        assertFalse(officeOverview.get("totals").get("hasFinanceAccess").asBoolean());
+        assertTrue(gvs(officeOverview).get("money").isNull());
+        assertTrue(gvs(officeOverview).get("attendance").has("students"));
+
         JsonNode before = api.getJson("/api/owner/overview", principal);
+        assertTrue(before.get("totals").get("hasFinanceAccess").asBoolean());
         assertEquals(1, before.get("branches").size(), "the GVS Principal manages only GVS: " + before);
         long cashBefore = gvs(before).get("money").get("cashToday").asLong();
         long overdueBefore = gvs(before).get("money").get("overdue").asLong();

@@ -187,6 +187,18 @@ public class GovernanceController {
         return run(a, p -> feeDesk.account(p, studentId));
     }
 
+    @GetMapping("/api/office/fees/dues")
+    @Operation(summary = "Unpaid fees: every student who still owes, most overdue first, with class totals (FINANCE)")
+    public ResponseEntity<?> dues(Authentication a) {
+        return run(a, feeDesk::dues);
+    }
+
+    @GetMapping("/api/office/fees/day-book")
+    @Operation(summary = "Payments received on one day with totals by method and by staff (FINANCE)")
+    public ResponseEntity<?> dayBook(Authentication a, @RequestParam(required = false) String date) {
+        return run(a, p -> feeDesk.dayBook(p, date));
+    }
+
     @GetMapping("/api/office/fees/alerts")
     @Operation(summary = "Payment reconciliation and late-capture webhook alerts for the office (FINANCE)")
     public ResponseEntity<?> paymentAlerts(Authentication a) {

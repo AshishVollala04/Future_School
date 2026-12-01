@@ -142,6 +142,10 @@ class OfficeFlowTest {
         assertEquals("SELF", api.post("/api/office/staff/ACC-L-0002/status", Map.of("status", "DISABLED", "reason", "testing self suspension", "stepUpToken", stepUp(f, "SENSITIVE_STAFF_ACTION")), f).get("code").asText());
         assertEquals("QUORUM", api.post("/api/office/staff/ACC-L-0003/status", Map.of("status", "DISABLED", "reason", "Leaving the school next week", "stepUpToken", stepUp(f, "SENSITIVE_STAFF_ACTION")), f).get("code").asText());
         assertEquals("EXISTS", api.post("/api/office/staff/invite", Map.of("name", "Dup", "email", "office@greenwoodvalley.edu.in", "permissions", List.of("REPORTS")), f).get("code").asText());
+        // Two-person rule: GVS already has a Principal, so an Admin cannot create another one (they could then approve their own requests).
+        JsonNode secondPrincipal = api.post("/api/office/staff/invite", Map.of("name", "Fake Principal", "email", "fake.principal@greenwoodvalley.edu.in", "role", "PRINCIPAL"), f);
+        assertEquals(403, secondPrincipal.get("_status").asInt(), secondPrincipal.toString());
+        assertEquals(3, api.getJson("/api/office/staff", f).size(), "no Principal account may be created");
 
         JsonNode inv = api.post("/api/office/staff/invite", Map.of("name", "Kiran Rao", "email", "kiran.rao@greenwoodvalley.edu.in", "title", "Administrator · Transport",
                 "permissions", List.of("TRANSPORT", "REPORTS")), f);

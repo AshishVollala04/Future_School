@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 
 /** A school (tenant). Global table; not school-scoped. */
 @Entity
+@jakarta.persistence.EntityListeners(com.futureschool.backend.security.AuthCacheEvictionListener.class)
 @Table(name = "schools")
 @Getter
 @Setter
@@ -36,6 +37,10 @@ public class School {
     /** Shown to parents on the fees screen. Late fees are never applied automatically. */
     @Column(name = "late_fee_policy", length = 300)
     private String lateFeePolicy;
+
+    /** Period start/end times as JSON, e.g. [{"start":"09:00","end":"09:45"}]. Null = derived from the timetable. */
+    @Column(name = "bell_schedule", length = 1000)
+    private String bellSchedule;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

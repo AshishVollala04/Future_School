@@ -90,7 +90,13 @@ export const udiseService = {
       }
       const blob = await res.blob();
       const filename = parseFilename(res.headers.get('Content-Disposition'));
-      const rowCount = Number(res.headers.get('X-Udise-Row-Count') ?? '0');
+      const headerRows = res.headers.get('X-Udise-Row-Count');
+      let rowCount = headerRows !== null ? Number(headerRows) : NaN;
+      if (!Number.isFinite(rowCount)) {
+        const csvText = await blob.text();
+        const lines = csvText.split(/\r?\n/).filter(l => l.trim().length > 0);
+        rowCount = Math.max(0, lines.length - 1);
+      }
       const skippedCount = Number(res.headers.get('X-Udise-Skipped-Count') ?? '0');
       return { ok: true, data: { filename, rowCount, skippedCount, blob } };
     } catch {

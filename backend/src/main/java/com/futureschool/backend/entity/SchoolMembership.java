@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
  * Global table: looked up at login, before any school is chosen.
  */
 @Entity
+@jakarta.persistence.EntityListeners(com.futureschool.backend.security.AuthCacheEvictionListener.class)
 @Table(name = "school_memberships", indexes = {
     @Index(name = "idx_membership_account", columnList = "account_id"),
     @Index(name = "uk_membership_account_school_role", columnList = "account_id, school_id, role", unique = true)

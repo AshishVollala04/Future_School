@@ -164,7 +164,13 @@ export const AdminStudents: React.FC = () => {
           <h1 className="text-xl font-bold flex items-center gap-2">
             <Users className="w-5 h-5 text-blue-700" /> Students &amp; class onboarding
           </h1>
-          <p className="text-sm text-slate-600">Admit students individually, onboard classes in bulk via CSV, and assign teachers to subjects.</p>
+          <p className="text-sm text-slate-600">
+            {canAdmissions && canAcademics
+              ? 'Admit students individually, onboard classes in bulk via CSV, and assign teachers to subjects.'
+              : canAdmissions
+                ? 'Browse students, edit records, and onboard students individually or in bulk via CSV.'
+                : 'Browse students, create classes, add teachers, and assign subject teachers.'}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -345,16 +351,16 @@ export const AdminStudents: React.FC = () => {
           <div className="grid md:grid-cols-2 gap-4">
             <Panel className="p-4 space-y-3">
               <h2 className="font-bold">Create a class / section</h2>
-              <form onSubmit={handleCreateClass} className="flex gap-2 items-end">
-                <label className="block flex-1 text-sm">
+              <form onSubmit={handleCreateClass} className="grid grid-cols-[minmax(5.5rem,1fr)_5.5rem_auto] gap-2 items-end">
+                <label className="block min-w-0 text-sm">
                   <span className="font-semibold block mb-1">Grade (1–12)</span>
                   <input inputMode="numeric" value={newGrade} onChange={e => setNewGrade(e.target.value.replace(/\D/g, ''))} className={inputClass} />
                 </label>
-                <label className="block w-24 text-sm">
+                <label className="block min-w-0 text-sm">
                   <span className="font-semibold block mb-1">Section</span>
                   <input value={newSection} onChange={e => setNewSection(e.target.value.slice(0, 4))} className={inputClass} />
                 </label>
-                <PrimaryButton type="submit">Add class</PrimaryButton>
+                <PrimaryButton type="submit" className="!w-auto px-4 min-h-11 rounded-xl">Add class</PrimaryButton>
               </form>
             </Panel>
 

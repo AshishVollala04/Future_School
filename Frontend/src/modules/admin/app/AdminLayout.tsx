@@ -6,7 +6,7 @@
  * their own governed changes. Those links simply do not exist here.
  */
 import React from 'react';
-import { Bus, CalendarPlus, ClipboardList, LayoutDashboard, MessageCircle, FileClock, Home, MessageSquareWarning, ReceiptIndianRupee, ShieldCheck, UserCog, Users } from 'lucide-react';
+import { Bus, CalendarDays, CalendarPlus, ClipboardList, LayoutDashboard, MessageCircle, FileClock, FileSpreadsheet, Home, MessageSquareWarning, ReceiptIndianRupee, ShieldCheck, UserCog, Users } from 'lucide-react';
 import { StaffShell, StaffNavGroup, StaffNavItem } from '../../../components/layout/StaffShell';
 import { useScope } from '../../../hooks/useScope';
 import { useQuery } from '../../../hooks/useQuery';
@@ -38,10 +38,14 @@ export const AdminLayout: React.FC = () => {
       ]
     }
   ];
-  if (can('FINANCE')) groups.push({ title: 'Finance', items: [{ to: '/admin/fees', label: 'Fee desk', icon: ReceiptIndianRupee }] });
+  if (can('FINANCE')) groups.push({ title: 'Finance', items: [
+    { to: '/admin/fees', label: 'Fee desk', icon: ReceiptIndianRupee },
+    { to: '/admin/fee-reports', label: 'Fee reports', icon: FileSpreadsheet }
+  ] });
   const ops: StaffNavItem[] = [
     ...(can('ADMISSIONS') || can('ACADEMIC_OPS') ? [{ to: '/admin/students', label: 'Students & onboarding', icon: Users }] : []),
     ...(can('ADMISSIONS') || can('FINANCE') ? [{ to: '/admin/academic-year', label: 'New academic year', icon: CalendarPlus }] : []),
+    ...(can('ACADEMIC_OPS') ? [{ to: '/admin/timetable', label: 'Timetable', icon: CalendarDays }] : []),
     ...(can('ACADEMIC_OPS') ? [{ to: '/admin/substitution', label: 'Substitution', icon: UserCog, badge: q?.substitutionsUncovered }] : []),
     ...(can('TRANSPORT') ? [{ to: '/admin/transport', label: 'Transport', icon: Bus, badge: q?.transportPending }] : []),
     ...(can('COMPLAINTS') ? [{ to: '/admin/complaints', label: 'Complaints', icon: MessageSquareWarning, badge: q?.complaintsOpen }] : []),
@@ -64,10 +68,6 @@ export const AdminLayout: React.FC = () => {
     ...(can('COMPLAINTS') ? [{ to: '/admin/complaints', label: 'Complaints', icon: MessageSquareWarning }] : []),
     ...(can('REPORTS') ? [{ to: '/admin/udise', label: 'UDISE+', icon: FileClock }] : [])
   ];
-  // Phone menu (top-left button): leave out what the home quick cards already open. Desktop sidebar keeps everything.
-  const quickCardPaths = new Set(['/admin/fees', '/admin/students', '/admin/academic-year', '/admin/requests', '/admin/complaints', '/admin/transport', '/admin/substitution']);
-  const drawerGroups: StaffNavGroup[] = groups
-    .map(g => ({ ...g, items: g.items.filter(i => !quickCardPaths.has(i.to)) }))
-    .filter(g => g.items.length > 0);
-  return <StaffShell groups={groups} drawerGroups={drawerGroups} bottom={bottom} showMoreInBottomNav={false} roleLabel="Admin" />;
+  // Keep the full permitted admin menu in the mobile/tablet drawer so every route stays reachable from any screen.
+  return <StaffShell groups={groups} drawerGroups={groups} bottom={bottom} showMoreInBottomNav={false} roleLabel="Admin" />;
 };

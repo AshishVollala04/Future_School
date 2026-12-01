@@ -105,6 +105,12 @@ public class StaffAccessService {
         if (role == UserRole.ADMIN && ps.isEmpty()) throw Teaching.rule("NO_PERMISSIONS", "Choose at least one permission.");
         if (accounts.findByEmailIgnoreCase(e).isPresent()) throw Teaching.rule("EXISTS", "An account with this email already exists.");
         String school = t.school();
+        // Two-person rule: Admins draft, the Principal approves. An Admin may only invite the school's FIRST
+        // Principal (new-school setup); otherwise an Admin could create a Principal they control and approve
+        // their own requests.
+        if (role == UserRole.PRINCIPAL && hasPrincipal(school)) {
+            throw Teaching.denied("This school already has a Principal (or a pending Principal invitation). Admins cannot add another Principal.");
+        }
         byte[] b = new byte[24];
         random.nextBytes(b);
         UserAccount a = accounts.save(UserAccount.builder().id("ACC-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase()).loginId(e)
@@ -121,6 +127,21 @@ public class StaffAccessService {
                 .invitedBy(p.account().getId()).expiresAt(exp).build());
         t.record(p, role == UserRole.PRINCIPAL ? "PRINCIPAL_INVITED" : "ADMIN_INVITED", a.getId(), e + (ps.isEmpty() ? "" : " · " + String.join(", ", ps)), null);
         return Map.of("token", token, "expiresAt", exp.toEpochMilli());
+    }
+
+    /** True when the school has a Principal: active, suspended, or invited with an invitation that is still open. */
+    private boolean hasPrincipal(String school) {
+        Instant now = Instant.now();
+        Set<String> openInvites = new HashSet<>();
+        invitations.findBySchoolId(school).stream()
+                .filter(i -> i.getUsedAt() == null && i.getExpiresAt() != null && i.getExpiresAt().isAfter(now))
+                .forEach(i -> openInvites.add(i.getMembershipId()));
+        return memberships.findBySchoolId(school).stream()
+                .filter(m -> m.getRole() == UserRole.PRINCIPAL)
+                .anyMatch(m -> {
+                    String status = accounts.findById(m.getAccountId()).map(UserAccount::getStatus).orElse("");
+                    return !"Invited".equals(status) || openInvites.contains(m.getId());
+                });
     }
 
     @Transactional(noRollbackFor = AuthFlowException.class)

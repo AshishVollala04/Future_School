@@ -9,7 +9,7 @@ import { Result } from '../../types/session';
 import { ChangePayload, ChangeRequest, ExamWindow, MarkCorrection, MarkValue, Payment, PublishedResult } from '../../types/domain';
 import type { GovernanceService } from '../governanceService';
 import type { CorrectableRow, CorrectionService, CorrectionView } from '../correctionService';
-import type { FeeDeskService, FeePaymentAlert, StudentFeeAccount, StudentFeeRow } from '../feeDeskService';
+import type { FeeDayBook, FeeDeskService, FeeDuesReport, FeePaymentAlert, StudentFeeAccount, StudentFeeRow } from '../feeDeskService';
 import type { AdminService, AdminWorkQueue } from '../adminService';
 import type { SchoolOverview, StaffService } from '../staffService';
 import { api } from './http';
@@ -49,15 +49,34 @@ export class ApiFeeDeskService implements FeeDeskService {
   getAccount = (_s: Scope, studentId: string) => api.get<StudentFeeAccount>(`/api/office/fees/account?studentId=${encodeURIComponent(studentId)}`);
   recordCashPayment = (_s: Scope, studentId: string, amount: number, note: string) => api.post<Payment>('/api/office/fees/cash', { studentId, amount, note });
   getPaymentAlerts = (_s: Scope) => api.get<FeePaymentAlert[]>('/api/office/fees/alerts');
+  getDues = (_s: Scope) => api.get<FeeDuesReport>('/api/office/fees/dues');
+  getDayBook = (_s: Scope, date?: string) => api.get<FeeDayBook>(`/api/office/fees/day-book${date ? `?date=${encodeURIComponent(date)}` : ''}`);
 }
 
 /** Admin work queue and audit/exams backed live by the server. */
+let workQueueInFlight: { key: string; at: number; promise: Promise<Result<AdminWorkQueue>> } | null = null;
+
 export function withApiAdmin(next: AdminService): AdminService {
   return {
     getAccess: s => next.getAccess(s),
     listAudit: () => api.get<AuditEvent[]>('/api/governance/audit'),
     listExams: () => api.get<ExamWindow[]>('/api/governance/exams'),
-    getWorkQueue: () => api.get<AdminWorkQueue>('/api/office/work-queue')
+    getWorkQueue: s => {
+      const key = `${s.schoolId}:${s.userId}`;
+      const now = Date.now();
+      if (workQueueInFlight && workQueueInFlight.key === key && now - workQueueInFlight.at < 1500) {
+        return workQueueInFlight.promise;
+      }
+      const promise = api.get<AdminWorkQueue>('/api/office/work-queue').finally(() => {
+        if (workQueueInFlight?.promise === promise) {
+          setTimeout(() => {
+            if (workQueueInFlight?.promise === promise) workQueueInFlight = null;
+          }, 800);
+        }
+      });
+      workQueueInFlight = { key, at: now, promise };
+      return promise;
+    }
   };
 }
 

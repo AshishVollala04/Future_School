@@ -67,6 +67,12 @@ public class SchoolOperationsService {
     private final TransportRequestRepository transportRequests;
     private final ParentDataService parentData;
     private final LeaveService leaveService;
+    private HallTicketReleaseRepository hallTicketReleases;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setHallTicketReleases(HallTicketReleaseRepository hallTicketReleases) {
+        this.hallTicketReleases = hallTicketReleases;
+    }
 
     public SchoolOperationsService(
             Teaching t,
@@ -248,12 +254,18 @@ public class SchoolOperationsService {
             }
         }
 
-        // Finance figures are for the current academic year only (a planned next year's charges are not counted yet).
-        String currentYearId = academicYears.findByIsCurrentTrue().map(AcademicYear::getId).orElse(null);
-        List<FeeLine> allLines = activeStudents.stream().flatMap(s -> parentData.feeLines(s.getId(), today).stream())
-                .filter(l -> com.futureschool.backend.roster.AcademicYearService.sameYear(l.charge().academicYearId(), currentYearId, currentYearId)).toList();
-        List<FeeInstalment> terms = instalments.findAllByOrderByNumberAsc().stream()
-                .filter(i -> com.futureschool.backend.roster.AcademicYearService.sameYear(i.getAcademicYearId(), currentYearId, currentYearId)).toList();
+        // Finance figures are for the current academic year only (single bulk load, zero per-student N+1 queries).
+        List<AcademicYear> allYears = academicYears.findAll();
+        String currentYearId = allYears.stream().filter(AcademicYear::isCurrent).map(AcademicYear::getId).findFirst().orElse(null);
+        Map<String, List<FeeLine>> feeLinesByStudent = parentData.allFeeLinesByStudent(today);
+        List<FeeLine> allLines = activeStudents.stream()
+                .flatMap(s -> feeLinesByStudent.getOrDefault(s.getId(), List.of()).stream())
+                .filter(l -> com.futureschool.backend.roster.AcademicYearService.sameYear(l.charge().academicYearId(), currentYearId, currentYearId))
+                .toList();
+        List<FeeInstalment> allTerms = instalments.findAllByOrderByNumberAsc();
+        List<FeeInstalment> terms = allTerms.stream()
+                .filter(i -> com.futureschool.backend.roster.AcademicYearService.sameYear(i.getAcademicYearId(), currentYearId, currentYearId))
+                .toList();
         List<Map<String, Object>> byInstalment = new ArrayList<>();
         for (FeeInstalment ins : terms) {
             List<FeeLine> ls = allLines.stream().filter(l -> l.charge().instalment() == ins.getNumber()).toList();
@@ -269,16 +281,27 @@ public class SchoolOperationsService {
         finance.put("overdue", allLines.stream().filter(FeeLine::overdue).mapToLong(FeeLine::outstanding).sum());
         finance.put("byInstalment", byInstalment);
 
+        Set<String> releasedKeys = hallTicketReleases == null ? Set.of()
+                : hallTicketReleases.findAll().stream()
+                        .map(r -> r.getExamId() + "#" + r.getStudentId())
+                        .collect(Collectors.toSet());
         List<Map<String, Object>> hallTickets = new ArrayList<>();
         for (ExamWindow ex : exams.findByStartsOnGreaterThanEqualOrderByStartsOnAsc(today)) {
             List<Integer> exGrades = gradesOf(ex.getGradesCsv());
+            List<String> cats = List.of(ex.getClearanceCategoriesCsv().split(","));
+            LocalDate examDay = LocalDate.parse(ex.getStartsOn().substring(0, 10));
+            String examYearId = allYears.stream()
+                    .filter(y -> !examDay.isBefore(y.getStartDate()) && !examDay.isAfter(y.getEndDate()))
+                    .map(AcademicYear::getId).findFirst().orElse(currentYearId);
             List<Student> eligible = activeStudents.stream().filter(st -> exGrades.contains(ParentDataService.gradeOf(st))).toList();
             int cleared = 0;
             int released = 0;
             for (Student st : eligible) {
-                var ht = parentData.hallTicket(ex, st, ParentDataService.gradeOf(st), today);
-                if ("CLEARED".equals(ht.feeClearance())) cleared++;
-                if (ht.release() != null) released++;
+                boolean hasPending = feeLinesByStudent.getOrDefault(st.getId(), List.of()).stream()
+                        .filter(l -> com.futureschool.backend.roster.AcademicYearService.sameYear(l.charge().academicYearId(), examYearId, currentYearId))
+                        .anyMatch(l -> cats.contains(l.charge().category()) && l.charge().instalment() <= ex.getClearanceUptoInstalment() && l.outstanding() > 0);
+                if (!hasPending) cleared++;
+                if (releasedKeys.contains(ex.getId() + "#" + st.getId())) released++;
             }
             hallTickets.add(Map.of("exam", ex.getName(), "startsOn", ex.getStartsOn(), "students", eligible.size(), "cleared", cleared, "released", released));
         }

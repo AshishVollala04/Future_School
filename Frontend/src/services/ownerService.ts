@@ -29,14 +29,14 @@ export interface Branch {
   schoolId: string;
   schoolName: string;
   board: string | null;
-  money: BranchMoney;
+  money: BranchMoney | null;
   attendance: BranchAttendance;
 }
 
 export interface OwnerOverview {
   date: string;
   branches: Branch[];
-  totals: { cashToday: number; onlineToday: number; simulatedToday: number; thisMonth: number; outstanding: number; overdue: number; studentsOverdue: number; students: number; present: number; absent: number };
+  totals: { hasFinanceAccess?: boolean; cashToday: number; onlineToday: number; simulatedToday: number; thisMonth: number; outstanding: number; overdue: number; studentsOverdue: number; students: number; present: number; absent: number };
 }
 
 export const ownerService = {

@@ -147,12 +147,24 @@ export const AdminStaffAccess: React.FC = () => {
                 </div>
                 {a.pendingInvite && <p className="text-xs text-slate-600">Invitation: <span className="font-mono break-all">/login?invite={a.pendingInvite.token}</span> · expires {formatDateTime(new Date(a.pendingInvite.expiresAt).toISOString())}</p>}
                 {a.role === 'ADMIN' && a.accountId !== scope.userId && (a.status === 'ACTIVE' || a.status === 'DISABLED') && (
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input value={reason[a.accountId] ?? ''} onChange={e => setReason(r => ({ ...r, [a.accountId]: e.target.value.slice(0, 200) }))} placeholder="Reason (required)" className={`${inputClass} py-2 flex-1`} />
-                    {a.status === 'ACTIVE' ? (
-                      <button onClick={() => setStatus(a, 'DISABLED')} className="min-h-11 px-4 rounded-xl border border-rose-300 text-rose-800 font-semibold">Suspend</button>
-                    ) : (
-                      <button onClick={() => setStatus(a, 'ACTIVE')} className="min-h-11 px-4 rounded-xl bg-blue-700 text-white font-semibold">Reactivate</button>
+                  <div className="space-y-1.5">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input value={reason[a.accountId] ?? ''} onChange={e => setReason(r => ({ ...r, [a.accountId]: e.target.value.slice(0, 200) }))} placeholder="Reason (required)" disabled={a.status === 'ACTIVE' && activeAdmins <= 2} className={`${inputClass} py-2 flex-1 disabled:bg-slate-50`} />
+                      {a.status === 'ACTIVE' ? (
+                        <button
+                          onClick={() => setStatus(a, 'DISABLED')}
+                          disabled={activeAdmins <= 2}
+                          title={activeAdmins <= 2 ? 'Add another active Admin before suspending one.' : undefined}
+                          className="min-h-11 px-4 rounded-xl border border-rose-300 text-rose-800 font-semibold disabled:opacity-45 disabled:cursor-not-allowed"
+                        >
+                          Suspend
+                        </button>
+                      ) : (
+                        <button onClick={() => setStatus(a, 'ACTIVE')} className="min-h-11 px-4 rounded-xl bg-blue-700 text-white font-semibold">Reactivate</button>
+                      )}
+                    </div>
+                    {a.status === 'ACTIVE' && activeAdmins <= 2 && (
+                      <p className="text-xs text-slate-500">Suspend locked: at least 2 active Admins must stay active.</p>
                     )}
                   </div>
                 )}

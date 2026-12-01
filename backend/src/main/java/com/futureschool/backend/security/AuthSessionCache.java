@@ -22,8 +22,16 @@ public class AuthSessionCache {
     private final long ttlMs;
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
 
+    /** The running cache, for {@link AuthCacheEvictionListener} (JPA listeners are not Spring beans). */
+    private static volatile AuthSessionCache current;
+
     public AuthSessionCache(@Value("${app.auth.session-cache-ms:20000}") long ttlMs) {
         this.ttlMs = Math.max(0L, ttlMs);
+        current = this;
+    }
+
+    static AuthSessionCache current() {
+        return current;
     }
 
     public Entry getValid(String sessionId, String accountId, String membershipId, String schoolId) {

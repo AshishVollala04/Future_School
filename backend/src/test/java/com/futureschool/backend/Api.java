@@ -28,8 +28,16 @@ final class Api {
         return post(url, body, null);
     }
 
+    JsonNode put(String url, Object body, String token) throws Exception {
+        return send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url), body, token);
+    }
+
     JsonNode post(String url, Object body, String token) throws Exception {
-        var req = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(url).contentType(MediaType.APPLICATION_JSON)
+        return send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(url), body, token);
+    }
+
+    private JsonNode send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder builder, Object body, String token) throws Exception {
+        var req = builder.contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(body));
         if (token != null) req.header("Authorization", "Bearer " + token);
         MvcResult r = mvc.perform(req).andReturn();

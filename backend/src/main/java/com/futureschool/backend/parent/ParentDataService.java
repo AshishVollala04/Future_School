@@ -175,6 +175,44 @@ public class ParentDataService {
         }).toList();
     }
 
+    /** Bulk fee lines across the entire school in 3 SQL queries (eliminates per-student N+1 loops on dashboards/reports). */
+    public Map<String, List<FeeLine>> allFeeLinesByStudent(String today) {
+        List<FeeCharge> cs = charges.findAll();
+        if (cs.isEmpty()) return Map.of();
+        Map<String, Long> con = new HashMap<>();
+        concessions.findAll().forEach(k -> con.merge(k.getChargeId(), k.getAmount(), Long::sum));
+        Map<String, Long> paid = new HashMap<>();
+        payments.findAllWithAllocations().forEach(p -> {
+            if (p.getAllocations() != null) {
+                p.getAllocations().forEach(a -> paid.merge(a.getChargeId(), a.getAmount(), Long::sum));
+            }
+        });
+        Map<String, List<FeeLine>> byStudent = new HashMap<>();
+        for (FeeCharge c : cs) {
+            long concession = con.getOrDefault(c.getId(), 0L);
+            long pd = paid.getOrDefault(c.getId(), 0L);
+            long outstanding = Math.max(0L, c.getAmount() - concession - pd);
+            FeeLine line = new FeeLine(
+                    new Charge(c.getId(), c.getSchoolId(), c.getStudentId(), c.getCategory(), c.getInstalment(), c.getLabel(),
+                            c.getAmount(), c.getDueOn(), c.getAcademicYearId()),
+                    concession, pd, outstanding, outstanding > 0 && c.getDueOn().compareTo(today) < 0);
+            byStudent.computeIfAbsent(c.getStudentId(), k -> new ArrayList<>()).add(line);
+        }
+        Comparator<FeeLine> byDueThenId = Comparator.comparing((FeeLine x) -> x.charge().dueOn()).thenComparing(x -> x.charge().id());
+        byStudent.values().forEach(l -> l.sort(byDueThenId));
+        return byStudent;
+    }
+
+    /** Bulk summary from preloaded fee lines (no extra queries per student). */
+    public long[] summarizeLines(List<FeeLine> lines) {
+        long outstanding = 0L, overdue = 0L;
+        for (FeeLine l : lines) {
+            outstanding += l.outstanding();
+            if (l.overdue()) overdue += l.outstanding();
+        }
+        return new long[]{outstanding, overdue};
+    }
+
     @Transactional(readOnly = true)
     public FeeSummary feeSummary(SchoolPrincipal p) {
         return summaryFor(child(p));

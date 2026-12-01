@@ -10,6 +10,7 @@ import java.time.Instant;
  * + one student for parents. Access tokens carry its id; revoking it ends the session.
  */
 @Entity
+@jakarta.persistence.EntityListeners(com.futureschool.backend.security.AuthCacheEvictionListener.class)
 @Table(name = "login_sessions", indexes = {
     @Index(name = "idx_session_account", columnList = "account_id")
 })

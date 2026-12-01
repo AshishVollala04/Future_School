@@ -24,8 +24,9 @@ export const AdminHome: React.FC = () => {
   const access = useQuery(() => adminService.getAccess(scope), [scope.schoolId, scope.userId]);
   const q = useQuery(() => adminService.getWorkQueue(scope), [scope.schoolId, scope.userId]);
   const can = (p: string) => (access.data?.permissions ?? []).includes(p as never);
-  const ov = useQuery(() => staffService.getOverview(scope), [scope.schoolId]);
-  useReloadOnDataChange(q.reload, ov.reload);
+  const hasFinance = access.status === 'ready' && can('FINANCE');
+  const ov = useQuery(() => staffService.getOverview(scope), [scope.schoolId, hasFinance], { enabled: hasFinance });
+  useReloadOnDataChange(q.reload, () => { if (hasFinance) ov.reload(); });
 
   if (access.status === 'loading' || q.status === 'loading') return <LoadingBlock />;
   if (access.status === 'error') return <ErrorState message={access.error} onRetry={access.reload} />;

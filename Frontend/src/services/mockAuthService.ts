@@ -871,6 +871,14 @@ export class MockAuthService implements AuthService {
     if (req.name.trim().length < 3) return fail('Enter the full name.', 'BAD_NAME');
     if (role === 'ADMIN' && !req.permissions.length) return fail('Choose at least one permission.', 'NO_PERMISSIONS');
     if (this.accounts().some(a => a.email === email)) return fail('An account with this email already exists.', 'EXISTS');
+    // Two-person rule (same as the backend): an Admin may only invite the school's FIRST Principal.
+    if (role === 'PRINCIPAL') {
+      const openInvites = new Set(this.loadInvites().filter(i => !i.usedAt && Date.now() <= i.expiresAt).map(i => i.accountId));
+      const hasPrincipal = this.accounts().some(
+        a => a.memberships.some(m => m.role === 'PRINCIPAL' && m.schoolId === scope.schoolId) && (a.status !== 'INVITED' || openInvites.has(a.accountId))
+      );
+      if (hasPrincipal) return fail('This school already has a Principal (or a pending Principal invitation). Admins cannot add another Principal.', 'FORBIDDEN');
+    }
     const accountId = `ACC-L-${Date.now().toString(36).toUpperCase()}`;
     const account: MockLeadershipAccount = {
       accountId, name: req.name.trim(), email, status: 'INVITED', idpLinks: [],

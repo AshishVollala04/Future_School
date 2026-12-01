@@ -167,6 +167,8 @@ const AdminAlerts = React.lazy(() => import('./modules/admin/app/AdminAlerts').t
 const AdminUdiseExport = React.lazy(() => import('./modules/admin/app/AdminUdiseExport').then(m => ({ default: m.AdminUdiseExport })));
 const AdminStudents = React.lazy(() => import('./modules/admin/app/AdminStudents').then(m => ({ default: m.AdminStudents })));
 const AdminAcademicYear = React.lazy(() => import('./modules/admin/app/AdminAcademicYear').then(m => ({ default: m.AdminAcademicYear })));
+const AdminTimetable = React.lazy(() => import('./modules/admin/app/AdminTimetable').then(m => ({ default: m.AdminTimetable })));
+const AdminFeeReports = React.lazy(() => import('./modules/admin/app/AdminFeeReports').then(m => ({ default: m.AdminFeeReports })));
 
 // === LAZY: Platform Admin Modules ===
 const PlatformDashboard = React.lazy(() =>
@@ -353,6 +355,8 @@ export default function App() {
                 <Route path="udise" element={<AdminUdiseExport />} />
                 <Route path="students" element={<AdminStudents />} />
                 <Route path="academic-year" element={<AdminAcademicYear />} />
+                <Route path="timetable" element={<AdminTimetable />} />
+                <Route path="fee-reports" element={<AdminFeeReports />} />
                 <Route path="*" element={<Navigate to="/admin/home" replace />} />
               </Route>
 

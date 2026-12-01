@@ -21,6 +21,8 @@ export interface UseQueryOptions {
   refreshOnDataChange?: boolean;
   /** Minimum ms between automatic focus/visibility/interval refreshes. Default: 4000. */
   minRefreshGapMs?: number;
+  /** Set false to defer fetching until prerequisites are ready. Default: true. */
+  enabled?: boolean;
 }
 
 export function useQuery<T>(
@@ -72,17 +74,20 @@ export function useQuery<T>(
       });
   }, []);
 
+  const enabled = options?.enabled ?? true;
+
   useEffect(() => {
     epochRef.current += 1;
     inFlightRef.current = false;
     lastFetchAtRef.current = 0;
+    if (!enabled) return;
     run(false);
     return () => {
       epochRef.current += 1;
       inFlightRef.current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, run]);
+  }, [...deps, enabled, run]);
 
   const autoRefresh = options?.autoRefresh ?? true;
   const refreshIntervalMs = options?.refreshIntervalMs ?? 0;

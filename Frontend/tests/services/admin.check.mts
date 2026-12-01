@@ -141,6 +141,7 @@ check('lists principal + 2 admins', accts.ok && accts.data.length === 3, accts.d
 check('cannot suspend self', ((await authService.setAdminStatus(FINS, fin.data.userId, 'DISABLED', 'testing self suspension', await finStep())) as any).code === 'SELF');
 check('quorum blocks suspending 2nd admin', ((await authService.setAdminStatus(FINS, 'ACC-L-0003', 'DISABLED', 'Leaving the school next week', await finStep())) as any).code === 'QUORUM');
 check('duplicate email invite refused', ((await authService.inviteAdmin(FINS, { name: 'Dup', email: 'office@greenwoodvalley.edu.in', title: 'x', permissions: ['REPORTS'] })) as any).code === 'EXISTS');
+check('admin cannot invite a second Principal (two-person rule)', ((await authService.inviteAdmin(FINS, { name: 'Fake Principal', email: 'fake.principal@greenwoodvalley.edu.in', title: '', permissions: [], role: 'PRINCIPAL' })) as any).code === 'FORBIDDEN');
 const inv: any = await authService.inviteAdmin(FINS, { name: 'Kiran Rao', email: 'kiran.rao@greenwoodvalley.edu.in', title: 'Administrator · Transport', permissions: ['TRANSPORT', 'REPORTS'] });
 check('invite created', inv.ok && inv.data.token.startsWith('inv-gvs-'), inv);
 check('invite visible to login', ((await authService.getInvitation(inv.data.token)) as any).ok);

@@ -39,6 +39,8 @@ export interface SchoolDb {
   classSections: ClassSection[];
   students: StudentRecord[];
   timetables: Record<string, TimetableSlot[]>; // by classSectionId
+  /** School-wide bell times set on the timetable editor. Absent = taken from the timetables. */
+  bell?: { start: string; end: string }[];
   homework: HomeworkItem[];
   notices: Notice[];
   consents: ConsentRequest[];
