@@ -24,7 +24,9 @@ type Tab = (typeof TABS)[number];
 export const ParentAcademics: React.FC = () => {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab = (TABS.includes(params.get('tab') as Tab) ? params.get('tab') : 'timetable') as Tab;
+  const rawTab = params.get('tab');
+  const normalizedTab = rawTab === 'results' ? 'exams' : rawTab;
+  const tab = (TABS.includes(normalizedTab as Tab) ? normalizedTab : 'timetable') as Tab;
 
   return (
     <div className="space-y-4">

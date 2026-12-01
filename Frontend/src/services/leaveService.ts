@@ -123,6 +123,7 @@ class MockLeaveService implements LeaveService {
 function dedupeLeave(base: LeaveService): LeaveService {
   return {
     ...base,
+    listForChild: createScopedDeduper(s => base.listForChild(s), undefined, 3000),
     listForClass: createScopedDeduper((s, classSectionId: string) => base.listForClass(s, classSectionId), id => id, 3000)
   };
 }

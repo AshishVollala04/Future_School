@@ -9,6 +9,7 @@
 import type { Scope } from '../hooks/useScope';
 import { Result } from '../types/session';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { authService } from './authService';
 import { auditService } from './auditService';
 import { AccessDenied, guarded, RuleError, studentInScope } from './mock/guard';
@@ -157,4 +158,11 @@ class ApiPickupService implements PickupService {
   verifyAtGate = (_s: Scope, code: string) => api.post<PickupPassView>('/api/staff/pickup/verify', { code });
 }
 
-export const pickupService: PickupService = USE_BACKEND ? new ApiPickupService() : new MockPickupService();
+function dedupePickup(base: PickupService): PickupService {
+  return {
+    ...base,
+    getMine: createScopedDeduper(s => base.getMine(s), undefined, 3000)
+  };
+}
+
+export const pickupService: PickupService = USE_BACKEND ? dedupePickup(new ApiPickupService()) : new MockPickupService();

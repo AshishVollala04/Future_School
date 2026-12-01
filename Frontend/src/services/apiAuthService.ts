@@ -234,12 +234,16 @@ export class ApiAuthService implements AuthService {
     if (d) await this.call('/teacher/device/forget', { deviceToken: d.token });
   }
 
-  getParentPin(_scope: Scope) {
-    return this.raw<TeacherPinStatus>('GET', '/api/parent/pin');
+  private readonly dedupedParentPin = createScopedDeduper((_s: Scope) => this.raw<TeacherPinStatus>('GET', '/api/parent/pin'), undefined, 5000);
+
+  getParentPin(scope: Scope) {
+    return this.dedupedParentPin(scope);
   }
 
-  setParentPin(_scope: Scope, pin: string, stepUpToken?: string) {
-    return this.raw<TeacherPinStatus>('POST', '/api/parent/pin', stepUpToken ? { pin, stepUpToken } : { pin });
+  async setParentPin(_scope: Scope, pin: string, stepUpToken?: string) {
+    const r = await this.raw<TeacherPinStatus>('POST', '/api/parent/pin', stepUpToken ? { pin, stepUpToken } : { pin });
+    if (r.ok) clearScopedDedupeCaches();
+    return r;
   }
 
   // ------------------------------------------------------------------ principal & admin

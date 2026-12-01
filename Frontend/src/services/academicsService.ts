@@ -176,7 +176,12 @@ function dedupeAcademics(base: AcademicsService): AcademicsService {
     ...base,
     getTeacherAssignments: createScopedDeduper(s => base.getTeacherAssignments(s), undefined, 10_000),
     listClasses: createScopedDeduper(s => base.listClasses(s), undefined, 10_000),
-    getMyPeriods: createScopedDeduper((s, day: number) => base.getMyPeriods(s, day), day => String(day), 3000)
+    getMyPeriods: createScopedDeduper((s, day: number) => base.getMyPeriods(s, day), day => String(day), 3000),
+    getOverview: createScopedDeduper(s => base.getOverview(s), undefined, 10_000),
+    getTimetable: createScopedDeduper(s => base.getTimetable(s), undefined, 5000),
+    getHomework: createScopedDeduper(s => base.getHomework(s), undefined, 3000),
+    getAttendance: createScopedDeduper((s, days?: number) => base.getAttendance(s, days), days => String(days ?? ''), 3000),
+    getPublishedResults: createScopedDeduper(s => base.getPublishedResults(s), undefined, 5000)
   };
 }
 

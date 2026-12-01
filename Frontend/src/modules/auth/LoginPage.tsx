@@ -90,15 +90,15 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="min-h-dvh bg-slate-50 flex flex-col items-center">
       {/* Same blue header and wave as the apps, so the product feels like one thing from the first screen. */}
-      <header className="relative w-full hero-glow text-white px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-20">
+      <header className="relative w-full hero-glow text-white px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-16">
         <div className="mx-auto w-full max-w-md flex justify-end">
           <LanguageToggle onDark />
         </div>
-        <div className="mx-auto max-w-md flex flex-col items-center text-center mt-2">
-          <div className="w-14 h-14 rounded-2xl bg-white text-blue-700 flex items-center justify-center shadow-lg shadow-blue-900/20 mb-3">
-            <GraduationCap className="w-7 h-7" />
+        <div className="mx-auto max-w-md flex flex-col items-center text-center mt-1">
+          <div className="w-12 h-12 rounded-2xl bg-white text-blue-700 flex items-center justify-center shadow-lg shadow-blue-900/20 mb-2.5">
+            <GraduationCap className="w-6 h-6" />
           </div>
-          <h1 className="text-4xl font-extrabold tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
             Future<span className="text-orange-300">School</span>
           </h1>
           {APP_VARIANT === 'staff' && <p className="mt-1 text-xs font-bold uppercase tracking-[0.2em] text-orange-200">{t('login.adminApp')}</p>}
@@ -109,14 +109,14 @@ export const LoginPage: React.FC = () => {
         </svg>
       </header>
 
-      <main className="fs-rise relative -mt-14 w-[calc(100%-2rem)] max-w-md bg-white rounded-3xl border border-slate-200/80 shadow-float p-5 sm:p-8">
+      <main className="fs-rise relative -mt-12 w-[calc(100%-2rem)] max-w-md bg-white rounded-3xl border border-slate-200/80 shadow-float p-5 sm:p-6">
         {wrongApp && (
           <div className="mb-4">
             <ErrorBox message={t(APP_VARIANT === 'parent' ? 'login.useStaffApp' : 'login.useParentApp')} />
           </div>
         )}
         {tabs.length > 1 && (
-        <div role="tablist" aria-label={t('login.signInAs')} className={`grid ${tabs.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} gap-1 p-1 mb-6 rounded-2xl bg-slate-100`}>
+        <div role="tablist" aria-label={t('login.signInAs')} className={`grid ${tabs.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} gap-1 p-1 mb-5 rounded-2xl bg-slate-100`}>
           {tabs.map(x => (
             <button
               key={x.id}

@@ -22,13 +22,18 @@ export const ParentLeavePage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const invalidDateRange = Boolean(from && to && to < from);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (invalidDateRange) {
+      setError(t('parent.leave.dateError'));
+      return;
+    }
     setBusy(true);
     setError(null);
     setDone(false);
-    const r = await leaveService.apply(scope, { fromDate: from, toDate: to < from ? from : to, kind, reason });
+    const r = await leaveService.apply(scope, { fromDate: from, toDate: to, kind, reason });
     setBusy(false);
     if (!r.ok) return setError(r.error);
     setReason('');
@@ -50,13 +55,14 @@ export const ParentLeavePage: React.FC = () => {
           <div className="grid grid-cols-2 gap-2">
             <label className="block">
               <span className="block text-sm font-semibold text-slate-700 mb-1">{t('parent.leave.from')}</span>
-              <input type="date" value={from} min={addDaysISO(-7)} onChange={e => setFrom(e.target.value)} className={`${inputClass} py-2`} />
+              <input type="date" value={from} min={addDaysISO(-7)} onChange={e => { setFrom(e.target.value); setError(null); }} className={`${inputClass} py-2`} />
             </label>
             <label className="block">
               <span className="block text-sm font-semibold text-slate-700 mb-1">{t('parent.leave.to')}</span>
-              <input type="date" value={to} min={from} onChange={e => setTo(e.target.value)} className={`${inputClass} py-2`} />
+              <input type="date" value={to} min={from} onChange={e => { setTo(e.target.value); setError(null); }} className={`${inputClass} py-2`} />
             </label>
           </div>
+          {invalidDateRange && <p role="alert" className="text-xs font-medium text-rose-700">{t('parent.leave.dateError')}</p>}
           <label className="block">
             <span className="block text-sm font-semibold text-slate-700 mb-1">{t('parent.leave.kind')}</span>
             <select value={kind} onChange={e => setKind(e.target.value as LeaveRequest['kind'])} className={inputClass}>
@@ -71,7 +77,7 @@ export const ParentLeavePage: React.FC = () => {
           </label>
           <ErrorBox message={error} />
           {done && <p role="status" className="text-sm text-emerald-800">{t('parent.leave.sent')}</p>}
-          <PrimaryButton type="submit" loading={busy} disabled={reason.trim().length < 5}>{t('parent.leave.apply')}</PrimaryButton>
+          <PrimaryButton type="submit" loading={busy} disabled={invalidDateRange || reason.trim().length < 5}>{t('parent.leave.apply')}</PrimaryButton>
         </Panel>
       </form>
 

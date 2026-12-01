@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { MessageCircle, ChevronRight, ClipboardCheck, LogOut, MessageSquareWarning } from 'lucide-react';
+import { Bell, Bus, CalendarCheck, CalendarClock, ChevronRight, ClipboardCheck, KeyRound, LogOut, MessageCircle, MessageSquareWarning, UserRound } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useScope } from '../../../hooks/useScope';
 import { useQuery } from '../../../hooks/useQuery';
@@ -19,8 +19,14 @@ export const ParentMore: React.FC = () => {
   const navigate = useNavigate();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const items = [
+    { to: '/parent/profile', key: 'profile', icon: UserRound },
+    { to: '/parent/leave', key: 'leave', icon: CalendarCheck },
+    { to: '/parent/meetings', key: 'meetings', icon: CalendarClock },
+    { to: '/parent/pickup', key: 'pickup', icon: KeyRound },
+    { to: '/parent/transport', key: 'transport', icon: Bus },
     { to: '/parent/consent', key: 'consent', icon: ClipboardCheck },
-    { to: '/parent/complaints', key: 'complaints', icon: MessageSquareWarning }
+    { to: '/parent/complaints', key: 'complaints', icon: MessageSquareWarning },
+    { to: '/parent/notices', key: 'notices', icon: Bell }
   ];
   return (
     <div className="space-y-4">
@@ -48,9 +54,10 @@ export const ParentMore: React.FC = () => {
           logout();
           navigate('/login', { replace: true });
         }}
-        title="Log out?"
-        description="You will need to sign in again to see your child's details."
-        confirmLabel="Log out"
+        title={t('parent.more.logoutTitle')}
+        description={t('parent.more.logoutDesc')}
+        confirmLabel={t('parent.more.logoutConfirm')}
+        cancelLabel={t('common.cancel')}
         variant="danger"
       />
     </div>

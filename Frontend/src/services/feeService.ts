@@ -13,6 +13,7 @@ import { SchoolDb } from '../mock/db/seed';
 import { guarded, studentInScope } from './mock/guard';
 import { todayISO } from '../utils/date';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { ApiFeeService } from './api/parentApiServices';
 
 export interface FeeService {
@@ -87,4 +88,12 @@ class MockFeeService implements FeeService {
 
 }
 
-export const feeService: FeeService = USE_BACKEND ? new ApiFeeService() : new MockFeeService();
+function dedupeFee(base: FeeService): FeeService {
+  return {
+    ...base,
+    getSummary: createScopedDeduper(s => base.getSummary(s), undefined, 3000),
+    listPayments: createScopedDeduper(s => base.listPayments(s), undefined, 3000)
+  };
+}
+
+export const feeService: FeeService = USE_BACKEND ? dedupeFee(new ApiFeeService()) : new MockFeeService();

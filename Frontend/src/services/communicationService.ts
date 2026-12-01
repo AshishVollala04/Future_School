@@ -225,7 +225,11 @@ class MockCommunicationService implements CommunicationService {
 function dedupeComms(base: CommunicationService): CommunicationService {
   return {
     ...base,
-    getNotices: createScopedDeduper(s => base.getNotices(s), undefined, 3000)
+    getNotices: createScopedDeduper(s => base.getNotices(s), undefined, 3000),
+    getRecipients: createScopedDeduper(s => base.getRecipients(s), undefined, 10_000),
+    getThreads: createScopedDeduper(s => base.getThreads(s), undefined, 3000),
+    getConsents: createScopedDeduper(s => base.getConsents(s), undefined, 3000),
+    getMeetings: createScopedDeduper(s => base.getMeetings(s), undefined, 3000)
   };
 }
 

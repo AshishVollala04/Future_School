@@ -146,7 +146,7 @@ const ParentApp: React.FC = () => {
                 >
                   <Bell className="w-5 h-5" />
                 </Link>
-                <Link to="/parent/profile" aria-label="Student profile" className="shrink-0 rounded-full">
+                <Link to="/parent/profile" aria-label={t('parent.profile.title')} className="shrink-0 rounded-full">
                   <img src={childPhoto ?? child.avatar} alt="" className="w-12 h-12 rounded-full bg-white/90 ring-2 ring-white/70 object-cover" />
                 </Link>
               </div>
@@ -187,7 +187,7 @@ const ParentApp: React.FC = () => {
           <HeaderWave />
         </header>
 
-        <main className="flex-1 px-4 md:px-8 pt-1 pb-28" key={`${session?.schoolId}:${session?.studentId}`}>
+        <main className="flex-1 px-4 md:px-8 pt-1 pb-32" key={`${session?.schoolId}:${session?.studentId}`}>
           {tenant.status === 'loading' ? (
             <LoadingBlock />
           ) : tenant.status === 'error' ? (

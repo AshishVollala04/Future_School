@@ -16,6 +16,7 @@ import { requireAdmin } from './mock/permissions';
 import { auditService } from './auditService';
 import { todayISO } from '../utils/date';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { ApiTransportService } from './api/officeApiServices';
 
 export interface RouteView extends TransportRoute {
@@ -167,4 +168,11 @@ class MockTransportService implements TransportService {
   }
 }
 
-export const transportService: TransportService = USE_BACKEND ? new ApiTransportService() : new MockTransportService();
+function dedupeTransport(base: TransportService): TransportService {
+  return {
+    ...base,
+    getMine: createScopedDeduper(s => base.getMine(s), undefined, 3000)
+  };
+}
+
+export const transportService: TransportService = USE_BACKEND ? dedupeTransport(new ApiTransportService()) : new MockTransportService();

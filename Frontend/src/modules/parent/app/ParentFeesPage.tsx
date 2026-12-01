@@ -18,14 +18,13 @@ import { Modal } from '../../../components/ui/Modal';
 import { formatDate, formatDateTime, formatINR } from '../../../utils/date';
 import { Payment } from '../../../types/domain';
 import { useTenant } from '../../../context/TenantContext';
-
-const formatTermTitle = (n: number, label: string) =>
-  /^term\s+\d+$/i.test(label.trim()) ? label.trim() : `Term ${n}`;
+import { useAuth } from '../../../context/AuthContext';
 
 export const ParentFeesPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const scope = useScope();
   const { school } = useTenant();
+  const { currentUser } = useAuth();
   const key = [scope.schoolId, scope.studentId];
   const live = { refreshOnDataChange: true, refreshIntervalMs: 30_000 };
   const summary = useQuery(() => feeService.getSummary(scope), key, live);
@@ -40,6 +39,12 @@ export const ParentFeesPage: React.FC = () => {
   // Show the year on each instalment when dues span more than one academic year (arrears or next year's fees).
   const years = new Set(s.instalments.map(i => i.academicYear).filter(Boolean));
   const showYear = years.size > 1;
+  const formatTermTitle = (n: number, label: string) => {
+    const trimmed = label.trim();
+    const match = /^term\s+(\d+)$/i.exec(trimmed);
+    if (match) return t('parent.fees.termLabel', { n: Number(match[1]) });
+    return trimmed || t('parent.fees.termLabel', { n });
+  };
   const termTitle = (number: number, label: string, year?: string | null) =>
     `${formatTermTitle(number, label)}${showYear && year ? ` · ${year}` : ''}`;
   const lineLabel = (chargeId: string) => {
@@ -114,9 +119,9 @@ export const ParentFeesPage: React.FC = () => {
                   <Lock className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">Fees due: {formatINR(s.totalOutstanding)}</h3>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">{t('parent.fees.feesDueTitle', { amount: formatINR(s.totalOutstanding) })}</h3>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
-                    A hall ticket is released only after the fees required for that exam are cleared.
+                    {t('parent.fees.hallTicketClearanceHint')}
                   </p>
                 </div>
               </div>
@@ -124,13 +129,13 @@ export const ParentFeesPage: React.FC = () => {
               <div className="p-3.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs space-y-2">
                 <p className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <Building2 className="w-4 h-4 text-blue-600" />
-                  <span>How to pay:</span>
+                  <span>{t('parent.fees.howToPay')}</span>
                 </p>
                 <ol className="list-decimal pl-4 space-y-1 text-slate-600 dark:text-slate-300">
-                  <li>Pay at the school fee counter.</li>
-                  <li>Give your child's admission number to the school accountant.</li>
-                  <li>The fee office records the payment and issues a receipt. Your balance and receipts update here.</li>
-                  <li>Once the exam's fees are cleared, the class teacher releases the hall ticket.</li>
+                  <li>{t('parent.fees.howToPayStep1')}</li>
+                  <li>{t('parent.fees.howToPayStep2')}</li>
+                  <li>{t('parent.fees.howToPayStep3')}</li>
+                  <li>{t('parent.fees.howToPayStep4')}</li>
                 </ol>
               </div>
             </Panel>
@@ -140,7 +145,7 @@ export const ParentFeesPage: React.FC = () => {
                 <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
                 <div>
                   <h3 className="text-sm font-bold">{t('parent.fees.allPaid')}</h3>
-                  <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">No balance remaining. The class teacher releases hall tickets before each exam.</p>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">{t('parent.fees.noBalanceRemaining')}</p>
                 </div>
               </div>
             </Panel>
@@ -165,7 +170,7 @@ export const ParentFeesPage: React.FC = () => {
                       {formatDateTime(p.paidAt, lang)} · {t(`parent.fees.method_${p.method}`)} · {p.receiptNo}
                     </span>
                   </span>
-                  {p.isMock && <MockLabel>demo</MockLabel>}
+                  {p.isMock && <MockLabel>{t('parent.fees.demoLabel')}</MockLabel>}
                 </Panel>
               </button>
             </li>
@@ -216,8 +221,9 @@ export const ParentFeesPage: React.FC = () => {
                   receiptNo: receipt.receiptNo,
                   schoolName: school?.name ?? 'FutureSchool',
                   schoolAddress: school?.contact.address,
-                  studentName: receipt.studentId,
+                  studentName: currentUser?.activeChild?.name ?? receipt.studentId,
                   studentId: receipt.studentId,
+                  classLabel: currentUser?.activeChild ? `${currentUser.activeChild.grade}-${currentUser.activeChild.section}` : undefined,
                   paidAt: receipt.paidAt,
                   method: t(`parent.fees.method_${receipt.method}`),
                   amount: receipt.amount,
@@ -227,7 +233,7 @@ export const ParentFeesPage: React.FC = () => {
               }
               className="w-full min-h-11 rounded-xl border border-blue-200 bg-blue-50 text-blue-800 font-semibold inline-flex items-center justify-center gap-2"
             >
-              <Download className="w-4 h-4" /> Print / Download Receipt PDF
+              <Download className="w-4 h-4" /> {t('parent.fees.printReceiptPdf')}
             </button>
             <button
               type="button"

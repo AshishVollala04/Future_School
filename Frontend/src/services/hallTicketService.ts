@@ -152,6 +152,7 @@ class MockHallTicketService implements HallTicketService {
 function dedupeHallTickets(base: HallTicketService): HallTicketService {
   return {
     ...base,
+    getForStudent: createScopedDeduper((s, studentId?: string) => base.getForStudent(s, studentId), id => id ?? '', 3000),
     listForClass: createScopedDeduper((s, classSectionId: string, examId?: string) => base.listForClass(s, classSectionId, examId), (id, examId) => `${id}:${examId ?? ''}`, 3000)
   };
 }

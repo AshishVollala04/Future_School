@@ -8,6 +8,7 @@
  *   mobile (parent/teacher) or school email (principal/admin).
  */
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Lock } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { authService } from '../../services/authService';
@@ -16,6 +17,7 @@ import { Modal } from '../ui/Modal';
 import { ErrorBox, OtpField, PrimaryButton, LinkButton, inputClass } from '../../modules/auth/authUi';
 
 export const SensitiveActionModal: React.FC = () => {
+  const { t } = useTranslation();
   const { session, sensitiveActionState, cancelSensitiveActionAuth, completeSensitiveActionAuth } = useAuth();
   const [challenge, setChallenge] = useState<OtpChallenge | null>(null);
   const [code, setCode] = useState('');
@@ -81,7 +83,7 @@ export const SensitiveActionModal: React.FC = () => {
       setBusy(false);
       if (r.ok) return completeSensitiveActionAuth(r.data.stepUpToken);
       setPin('');
-      if (r.code === 'PIN_LOCKED' || r.code === 'PIN_SETUP_REQUIRED' || r.code === 'OTP_REQUIRED') return switchToSms(`${r.error} We sent you an SMS code instead.`);
+      if (r.code === 'PIN_LOCKED' || r.code === 'PIN_SETUP_REQUIRED' || r.code === 'OTP_REQUIRED') return switchToSms(t('stepUp.smsFallbackReason', { error: r.error }));
       return setError(r.error);
     }
     if (!challenge) return setBusy(false);
@@ -96,13 +98,13 @@ export const SensitiveActionModal: React.FC = () => {
   };
 
   return (
-    <Modal isOpen onClose={cancelSensitiveActionAuth} title="Confirm it's you">
+    <Modal isOpen onClose={cancelSensitiveActionAuth} title={t('stepUp.title')}>
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="p-3 rounded-xl bg-orange-50 border border-orange-200 text-sm text-orange-900 flex items-start gap-2">
           <Lock className="w-4 h-4 mt-0.5 shrink-0" />
           <span>
             <strong className="block">{sensitiveActionState.actionTitle}</strong>
-            {usePin ? 'Enter your 4-digit PIN to continue.' : 'Enter the code we just sent to continue.'}
+            {usePin ? t('stepUp.pinHelp') : t('stepUp.otpHelp')}
           </span>
         </div>
         {usePin ? (
@@ -114,7 +116,7 @@ export const SensitiveActionModal: React.FC = () => {
             value={pin}
             onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
             placeholder="••••"
-            aria-label="Your 4-digit PIN"
+            aria-label={t('stepUp.pinAria')}
             className={`${inputClass} text-center text-xl font-mono tracking-[0.5em]`}
           />
         ) : (
@@ -123,13 +125,13 @@ export const SensitiveActionModal: React.FC = () => {
         <ErrorBox message={error} />
         <div className="flex flex-col-reverse sm:flex-row gap-2">
           <LinkButton onClick={cancelSensitiveActionAuth} className="sm:flex-1">
-            Cancel
+            {t('common.cancel')}
           </LinkButton>
           <PrimaryButton type="submit" loading={busy} disabled={usePin ? pin.length !== 4 : !challenge || code.length !== 6} className="sm:flex-1">
-            Confirm
+            {t('common.confirm')}
           </PrimaryButton>
         </div>
-        {usePin && <LinkButton onClick={() => switchToSms()}>Use an SMS code instead</LinkButton>}
+        {usePin && <LinkButton onClick={() => switchToSms()}>{t('stepUp.useSmsInstead')}</LinkButton>}
       </form>
     </Modal>
   );

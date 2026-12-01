@@ -12,6 +12,7 @@ import { AccessDenied, guarded, RuleError, studentInScope } from './mock/guard';
 import { requireAdmin } from './mock/permissions';
 import { auditService } from './auditService';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { ApiComplaintService } from './api/officeApiServices';
 
 export interface ComplaintView extends Complaint {
@@ -128,4 +129,11 @@ class MockComplaintService implements ComplaintService {
   }
 }
 
-export const complaintService: ComplaintService = USE_BACKEND ? new ApiComplaintService() : new MockComplaintService();
+function dedupeComplaints(base: ComplaintService): ComplaintService {
+  return {
+    ...base,
+    listMine: createScopedDeduper(s => base.listMine(s), undefined, 3000)
+  };
+}
+
+export const complaintService: ComplaintService = USE_BACKEND ? dedupeComplaints(new ApiComplaintService()) : new MockComplaintService();
