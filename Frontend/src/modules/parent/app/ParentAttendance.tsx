@@ -16,7 +16,7 @@ import { communicationService } from '../../../services/communicationService';
 import { ErrorState, LoadingBlock } from '../../../components/common/States';
 import { useAuth } from '../../../context/AuthContext';
 import { AttendanceDay } from '../../../types/domain';
-import { todayISO } from '../../../utils/date';
+import { formatDate, todayISO } from '../../../utils/date';
 
 type DayKind = 'present' | 'absent' | 'half' | 'leave' | 'none';
 
@@ -118,11 +118,13 @@ export const AttendanceCalendar: React.FC = () => {
             const kind = date > today ? 'none' : kindOf(byDate.get(date));
             const future = date > today;
             const label = t(`parent.ui.${{ present: 'present', absent: 'absent', half: 'halfDay', leave: 'leave', none: 'notMarked' }[kind]}`);
+            const dayLabel = t('parent.ui.dayStatus', { date: formatDate(date, i18n.language), status: label });
             return (
               <span key={date} className="flex justify-center">
                 <span
-                  title={t('parent.ui.dayStatus', { date, status: label })}
-                  aria-label={t('parent.ui.dayStatus', { date, status: label })}
+                  role="img"
+                  title={dayLabel}
+                  aria-label={dayLabel}
                   className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold ${future ? 'text-slate-300' : circle[kind]} ${
                     date === today ? 'ring-2 ring-blue-600 ring-offset-2' : ''
                   }`}
@@ -152,9 +154,16 @@ export const UpcomingEvents: React.FC = () => {
   const { t, i18n } = useTranslation();
   const scope = useScope();
   const key = [scope.schoolId, scope.studentId];
-  const exams = useQuery(() => hallTicketService.getForStudent(scope), key);
-  const meetings = useQuery(() => communicationService.getMeetings(scope), key);
+  // Meetings get confirmed and exams scheduled while the page is open: refresh like the calendar.
+  const live = { refreshOnDataChange: true, refreshIntervalMs: 60_000 };
+  const exams = useQuery(() => hallTicketService.getForStudent(scope), key, live);
+  const meetings = useQuery(() => communicationService.getMeetings(scope), key, live);
   if (exams.status === 'loading' || meetings.status === 'loading') return <LoadingBlock lines={1} />;
+  // Without this, a failed load would read as "no upcoming events".
+  if (exams.status === 'error' || meetings.status === 'error') {
+    const failed = exams.status === 'error' ? exams : meetings;
+    return <ErrorState message={failed.status === 'error' ? failed.error : ''} onRetry={() => { exams.reload(); meetings.reload(); }} />;
+  }
   const today = todayISO();
   const events = [
     ...(exams.data ?? []).filter(h => h.exam.startsOn >= today).map(h => ({ id: h.exam.id, date: h.exam.startsOn, title: h.exam.name, sub: t('parent.ui.exam'), to: '/parent/academics?tab=exams' })),

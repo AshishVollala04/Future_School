@@ -20,6 +20,12 @@ import { Payment } from '../../../types/domain';
 import { useTenant } from '../../../context/TenantContext';
 import { useAuth } from '../../../context/AuthContext';
 
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+/** The server's default charge names per category (ParentDataService.CATEGORY_LABEL), lower-cased. */
+const DEFAULT_CATEGORY_LABEL: Record<string, string> = {
+  SCHOOL_FEE: 'school fee', TRANSPORT_FEE: 'transport fee', EXAM_FEE: 'exam fee', ACTIVITY_FEE: 'activity fee', EVENT_FEE: 'event fee', OTHER: 'other'
+};
+
 export const ParentFeesPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const scope = useScope();
@@ -32,6 +38,8 @@ export const ParentFeesPage: React.FC = () => {
   const [tab, setTab] = React.useState<'dues' | 'history'>('dues');
   const [receipt, setReceipt] = React.useState<Payment | null>(null);
   const lang = i18n.language;
+  const child = currentUser?.activeChild;
+  const classLabel = child ? `${child.grade}-${child.section}` : undefined;
 
   if (summary.status === 'loading') return <LoadingBlock />;
   if (summary.status === 'error') return <ErrorState message={summary.error} onRetry={summary.reload} />;
@@ -39,18 +47,28 @@ export const ParentFeesPage: React.FC = () => {
   // Show the year on each instalment when dues span more than one academic year (arrears or next year's fees).
   const years = new Set(s.instalments.map(i => i.academicYear).filter(Boolean));
   const showYear = years.size > 1;
+  // Server labels are English ("Term 1 · June"): translate the "Term N" part and an English month name.
   const formatTermTitle = (n: number, label: string) => {
     const trimmed = label.trim();
-    const match = /^term\s+(\d+)$/i.exec(trimmed);
-    if (match) return t('parent.fees.termLabel', { n: Number(match[1]) });
-    return trimmed || t('parent.fees.termLabel', { n });
+    const match = /^term\s+(\d+)(?:\s*[·\-–]\s*(.+))?$/i.exec(trimmed);
+    if (!match) return trimmed || t('parent.fees.termLabel', { n });
+    const term = t('parent.fees.termLabel', { n: Number(match[1]) });
+    if (!match[2]) return term;
+    const month = MONTHS.indexOf(match[2].trim().toLowerCase());
+    const rest = month >= 0 ? new Date(2026, month, 1).toLocaleDateString(lang === 'te' ? 'te-IN' : 'en-IN', { month: 'long' }) : match[2].trim();
+    return `${term} · ${rest}`;
+  };
+  // A charge keeps a label the school typed itself; the default English category name is translated.
+  const chargeLabel = (c: { category: string; label: string }) => {
+    const fallback = DEFAULT_CATEGORY_LABEL[c.category];
+    return !c.label || (fallback && c.label.trim().toLowerCase() === fallback) ? t(`parent.fees.category_${c.category}`, { defaultValue: c.label }) : c.label;
   };
   const termTitle = (number: number, label: string, year?: string | null) =>
     `${formatTermTitle(number, label)}${showYear && year ? ` · ${year}` : ''}`;
   const lineLabel = (chargeId: string) => {
     for (const ins of s.instalments) {
       const line = ins.lines.find(l => l.charge.id === chargeId);
-      if (line) return `${termTitle(ins.number, ins.label, ins.academicYear)} · ${line.charge.label}`;
+      if (line) return `${termTitle(ins.number, ins.label, ins.academicYear)} · ${chargeLabel(line.charge)}`;
     }
     return chargeId;
   };
@@ -100,7 +118,7 @@ export const ParentFeesPage: React.FC = () => {
                     <ul className="mt-2 pl-9 space-y-0.5 text-sm text-slate-600">
                       {ins.lines.map(l => (
                         <li key={l.charge.id} className="flex justify-between gap-2">
-                          <span className="truncate">{l.charge.label}{l.concession > 0 ? ` (−${formatINR(l.concession)})` : ''}</span>
+                          <span className="truncate">{chargeLabel(l.charge)}{l.concession > 0 ? ` (−${formatINR(l.concession)})` : ''}</span>
                           <span className="font-mono">{l.outstanding > 0 ? formatINR(l.outstanding) : '✓'}</span>
                         </li>
                       ))}
@@ -109,7 +127,8 @@ export const ParentFeesPage: React.FC = () => {
                 </li>
               ))}
             </ul>
-            {s.lateFeeNote && <p className="text-xs text-slate-500">{s.lateFeeNote}</p>}
+            {/* The policy is the school's own wording, shown as written. */}
+            {s.lateFeeNote && <p className="text-xs text-slate-500"><span className="font-semibold">{t('parent.fees.lateFeePolicy')}:</span> {s.lateFeeNote}</p>}
           </Section>
 
           {s.totalOutstanding > 0 ? (
@@ -178,7 +197,7 @@ export const ParentFeesPage: React.FC = () => {
           {history.data.refunds.map(r => (
             <li key={r.id}>
               <Panel className="p-3.5 text-sm">
-                {t('parent.fees.refund')}: {formatINR(r.amount)} · {r.status} · {r.reason}
+                {t('parent.fees.refund')}: {formatINR(r.amount)} · {t(`parent.fees.refundStatus_${r.status}`, { defaultValue: r.status })} · {r.reason}
               </Panel>
             </li>
           ))}
@@ -193,6 +212,14 @@ export const ParentFeesPage: React.FC = () => {
             </div>
             {receipt.isMock && <MockLabel>{t('parent.fees.mockReceipt')}</MockLabel>}
             <dl className="grid grid-cols-2 gap-y-1.5">
+              <dt className="text-slate-500">{t('parent.fees.student')}</dt>
+              <dd className="text-right font-semibold">{child?.name ?? receipt.studentId}</dd>
+              {classLabel && (
+                <>
+                  <dt className="text-slate-500">{t('parent.fees.class')}</dt>
+                  <dd className="text-right">{classLabel}</dd>
+                </>
+              )}
               <dt className="text-slate-500">{t('parent.fees.receiptNo')}</dt>
               <dd className="font-mono text-right">{receipt.receiptNo}</dd>
               <dt className="text-slate-500">{t('parent.fees.amount')}</dt>
@@ -221,9 +248,9 @@ export const ParentFeesPage: React.FC = () => {
                   receiptNo: receipt.receiptNo,
                   schoolName: school?.name ?? 'FutureSchool',
                   schoolAddress: school?.contact.address,
-                  studentName: currentUser?.activeChild?.name ?? receipt.studentId,
+                  studentName: child?.name ?? receipt.studentId,
                   studentId: receipt.studentId,
-                  classLabel: currentUser?.activeChild ? `${currentUser.activeChild.grade}-${currentUser.activeChild.section}` : undefined,
+                  classLabel,
                   paidAt: receipt.paidAt,
                   method: t(`parent.fees.method_${receipt.method}`),
                   amount: receipt.amount,

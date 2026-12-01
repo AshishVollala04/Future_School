@@ -29,6 +29,8 @@ const Stat: React.FC<{ label: string; value: string; sub?: string; tone?: 'blue'
 };
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
+/** TELANGANA_SSC -> SSC; CBSE / ICSE as they are; anything else shown as stored. */
+const boardShort = (board: string) => (/SSC/i.test(board) ? 'SSC' : board.replace(/_/g, ' '));
 
 const BranchView: React.FC<{ b: Branch; showName: boolean }> = ({ b, showName }) => {
   const { t } = useTranslation();
@@ -40,7 +42,7 @@ const BranchView: React.FC<{ b: Branch; showName: boolean }> = ({ b, showName })
       {showName && (
         <h2 className="text-base font-bold flex items-center gap-2">
           {b.schoolName}
-          {b.board && <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-600">{b.board === 'CBSE' ? 'CBSE' : 'SSC'}</span>}
+          {b.board && <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-600">{boardShort(b.board)}</span>}
         </h2>
       )}
       <div className={`grid gap-3 ${m ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2'}`}>
@@ -145,6 +147,9 @@ export const OwnerDashboard: React.FC = () => {
   const o = q.data;
   const many = o.branches.length > 1;
   const tot = o.totals;
+  // Same base as each branch card: students on leave count as marked (the totals do not carry leave).
+  const totLeave = o.branches.reduce((n, b) => n + b.attendance.onLeave, 0);
+  const totMarked = tot.present + tot.absent + totLeave;
   const time = updatedAt?.toLocaleTimeString(i18n.language === 'te' ? 'te-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
   return (
@@ -182,7 +187,7 @@ export const OwnerDashboard: React.FC = () => {
                   <div><p className="text-xl font-extrabold tabular-nums">{formatINR(tot.overdue)}</p><p className="text-xs text-slate-300">{t('principal.owner.overdueStudents', { count: tot.studentsOverdue })}</p></div>
                 </>
               )}
-              <div><p className="text-xl font-extrabold tabular-nums">{tot.present + tot.absent > 0 ? `${pct(tot.present, tot.present + tot.absent)}%` : '—'}</p><p className="text-xs text-slate-300">{t('principal.owner.presentToday')}</p></div>
+              <div><p className="text-xl font-extrabold tabular-nums">{totMarked > 0 ? `${pct(tot.present, totMarked)}%` : '—'}</p><p className="text-xs text-slate-300">{t('principal.owner.presentToday')}</p></div>
             </div>
           </Panel>
         )}

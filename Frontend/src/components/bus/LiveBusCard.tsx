@@ -7,7 +7,7 @@ import { BusMap } from './BusMap';
 const REFRESH_MS = 15_000;
 
 export const LiveBusCard: React.FC<{ studentId?: string }> = ({ studentId }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [data, setData] = useState<ParentBus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +52,7 @@ export const LiveBusCard: React.FC<{ studentId?: string }> = ({ studentId }) => 
         <>
           <BusMap bus={{ lat: trip.lat, lng: trip.lng }} stop={stop} />
           <p className={`text-sm ${trip.stale ? 'text-amber-800' : 'text-slate-700'}`}>
-            {trip.stale ? t('bus.stale', { ago: ageText(trip.updatedAt) }) : t('bus.updated', { ago: ageText(trip.updatedAt) })}
+            {trip.stale ? t('bus.stale', { ago: ageText(trip.updatedAt, i18n.language) }) : t('bus.updated', { ago: ageText(trip.updatedAt, i18n.language) })}
             {trip.distanceKm != null && !trip.stale && ` · ${t('bus.distance', { km: trip.distanceKm })}`}
           </p>
         </>

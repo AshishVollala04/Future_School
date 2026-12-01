@@ -91,9 +91,13 @@ export const busService = {
 };
 
 /** "2 min ago" style age of a position. */
-export function ageText(ms?: number): string {
+export function ageText(ms?: number, lang = 'en'): string {
   if (!ms) return '';
   const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (lang !== 'en' && typeof Intl !== 'undefined' && 'RelativeTimeFormat' in Intl) {
+    const rtf = new Intl.RelativeTimeFormat(lang === 'te' ? 'te-IN' : lang, { numeric: 'always', style: 'short' });
+    return s < 60 ? rtf.format(-s, 'second') : rtf.format(-Math.round(s / 60), 'minute');
+  }
   if (s < 60) return `${s} s ago`;
   return `${Math.round(s / 60)} min ago`;
 }

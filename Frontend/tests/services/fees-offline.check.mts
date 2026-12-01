@@ -31,6 +31,11 @@ check('fee page prints recorded receipts', page.includes('PdfService.printFeeRec
 check('fee page lists recorded payments', page.includes('feeService.listPayments'));
 check('fee page has no pay / checkout action', !/payAmount|parent\.fees\.pay'|parent\.fees\.checkout|mockCheckout|promptSensitiveActionAuth/.test(page));
 check('fee page does not claim a payment releases the hall ticket', !/automatically unlock/i.test(page));
+check('on-screen receipt names the student and class', /parent\.fees\.student'/.test(page) && /parent\.fees\.class'/.test(page));
+check('default charge names and refund statuses are translated', /parent\.fees\.category_\$\{/.test(page) && /parent\.fees\.refundStatus_\$\{/.test(page));
+const { ageText } = await import(new URL('../../src/services/busService.ts', import.meta.url).href);
+check('bus age text stays English for English', ageText(Date.now() - 5000) === '5 s ago', ageText(Date.now() - 5000));
+check('bus age text is localised for Telugu', !/ago/.test(ageText(Date.now() - 120_000, 'te')) && ageText(Date.now() - 120_000, 'te').length > 0, ageText(Date.now() - 120_000, 'te'));
 
 // The student fee screen: balances and recorded receipts only; no checkout, no local "paid", no old payment API.
 const studentPage = readFileSync(join(SRC, 'modules/student/StudentFees.tsx'), 'utf8');

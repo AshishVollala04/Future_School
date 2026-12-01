@@ -15,11 +15,12 @@ const SEND_EVERY_MS = 10_000;
 type Pos = { lat: number; lng: number; accuracy: number };
 
 export const DriverTrackingPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { token = '' } = useParams();
   const [view, setView] = useState<DriverView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [sendFailed, setSendFailed] = useState(false);
   const [pos, setPos] = useState<Pos | null>(null);
   const [sentAt, setSentAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,6 +41,8 @@ export const DriverTrackingPage: React.FC = () => {
     if (!force && Date.now() - lastSent.current < SEND_EVERY_MS) return;
     lastSent.current = Date.now();
     const r = await busService.ping(token, p.lat, p.lng, p.accuracy);
+    // A failed send is retried on the next tick; tell the driver so they don't assume it is live.
+    setSendFailed(!r.ok);
     if (r.ok) setSentAt(Date.now());
   }, [token]);
 
@@ -89,8 +92,10 @@ export const DriverTrackingPage: React.FC = () => {
     setBusy(true);
     const r = await busService.start(token, direction);
     setBusy(false);
-    if (r.ok) setView(r.data);
-    else setError(r.error);
+    if (r.ok) {
+      setView(r.data);
+      setError(null);
+    } else setError(r.error);
   };
 
   const end = async () => {
@@ -100,6 +105,8 @@ export const DriverTrackingPage: React.FC = () => {
     setBusy(false);
     if (r.ok) {
       setView(r.data);
+      setError(null);
+      setSendFailed(false);
       setPos(null);
       latest.current = null;
       setSentAt(null);
@@ -108,10 +115,14 @@ export const DriverTrackingPage: React.FC = () => {
 
   const markStop = async (i: number) => {
     const p = latest.current;
-    if (!p) return;
+    if (!p || busy) return;
+    setBusy(true);
     const r = await busService.markStop(token, i, p.lat, p.lng);
-    if (r.ok) setView(r.data);
-    else setError(r.error);
+    setBusy(false);
+    if (r.ok) {
+      setView(r.data);
+      setError(null);
+    } else setError(r.error);
   };
 
   return (
@@ -158,11 +169,12 @@ export const DriverTrackingPage: React.FC = () => {
                 {view.trip?.direction === 'DROP' ? t('drive.liveDrop') : t('drive.livePickup')}
               </p>
               <p className="mt-1 text-sm text-emerald-900">
-                {sentAt ? t('drive.sent', { ago: ageText(sentAt) }) : t('drive.waitingGps')}
+                {sentAt ? t('drive.sent', { ago: ageText(sentAt, i18n.language) }) : t('drive.waitingGps')}
                 {pos && ` · ±${pos.accuracy} m`}
               </p>
               <p className="mt-2 text-sm text-emerald-900 font-semibold">{t('drive.keepOpen')}</p>
             </div>
+            {sendFailed && !gpsError && <p className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-amber-900 flex gap-2"><TriangleAlert className="w-5 h-5 shrink-0" />{t('drive.sendFailed')}</p>}
             {gpsError && <p className="rounded-2xl bg-rose-50 border border-rose-200 p-3 text-rose-900 flex gap-2"><TriangleAlert className="w-5 h-5 shrink-0" />{gpsError}</p>}
             <button disabled={busy} onClick={end} className="w-full min-h-14 rounded-2xl border-2 border-rose-300 bg-white text-rose-800 text-lg font-bold inline-flex items-center justify-center gap-2 disabled:opacity-50">
               <Square className="w-5 h-5" /> {t('drive.end')}
@@ -176,14 +188,14 @@ export const DriverTrackingPage: React.FC = () => {
             <p className="px-4 text-sm text-slate-600">{t('drive.stopsHint')}</p>
             <ul className="divide-y divide-slate-100 mt-2">
               {view.stops.map((s, i) => (
-                <li key={s.name} className="px-4 py-3 flex items-center gap-3">
+                <li key={`${i}-${s.name}`} className="px-4 py-3 flex items-center gap-3">
                   <MapPin className={`w-5 h-5 shrink-0 ${s.lat != null ? 'text-emerald-600' : 'text-slate-400'}`} />
                   <div className="flex-1 min-w-0">
                     <p className="font-semibold truncate">{s.name}</p>
                     <p className="text-xs text-slate-500">{s.lat != null ? <span className="inline-flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" />{t('drive.stopSaved')}</span> : t('drive.stopNotSaved')}</p>
                   </div>
                   {live && pos && (
-                    <button onClick={() => markStop(i)} className="min-h-11 px-3 rounded-xl border border-slate-300 text-sm font-semibold inline-flex items-center gap-1">
+                    <button disabled={busy} onClick={() => markStop(i)} className="disabled:opacity-50 min-h-11 px-3 rounded-xl border border-slate-300 text-sm font-semibold inline-flex items-center gap-1">
                       <Navigation className="w-4 h-4" /> {t('drive.here')}
                     </button>
                   )}

@@ -302,7 +302,20 @@
       "receiptNo": "Receipt no.",
       "date": "Date",
       "allocation": "Applied to",
-      "hallTicketNote": "Paying fees does not release the hall ticket by itself. The class teacher releases it after clearance."
+      "hallTicketNote": "Paying fees does not release the hall ticket by itself. The class teacher releases it after clearance.",
+      "category_SCHOOL_FEE": "School fee",
+      "category_TRANSPORT_FEE": "Transport fee",
+      "category_EXAM_FEE": "Exam fee",
+      "category_ACTIVITY_FEE": "Activity fee",
+      "category_EVENT_FEE": "Event fee",
+      "category_OTHER": "Other",
+      "lateFeePolicy": "School's late fee policy",
+      "student": "Student",
+      "class": "Class",
+      "refundStatus_REQUESTED": "Requested",
+      "refundStatus_APPROVED": "Approved",
+      "refundStatus_PAID": "Refunded",
+      "refundStatus_REJECTED": "Rejected"
     },
     "messages": {
       "new": "New message",
@@ -622,7 +635,8 @@
     "permission": "Location is blocked. Allow location for this site in the browser settings, then reload the page.",
     "noSignal": "Cannot get the location right now. Move to an open place.",
     "needsHttps": "Location only works on a secure (https) link. Ask the school office for the right link.",
-    "privacy": "Only the bus's latest position is shared, and only during a trip. Nothing is kept after the trip ends."
+    "privacy": "Only the bus's latest position is shared, and only during a trip. Nothing is kept after the trip ends.",
+    "sendFailed": "Could not send the position. Trying again…"
   },
   "staff": {
     "openMenu": "Open menu",
