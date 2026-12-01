@@ -4,6 +4,7 @@
  * Saving a register again with changes is a correction and requires a reason (kept in history).
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CheckCheck, History } from 'lucide-react';
 import { useScope } from '../../../hooks/useScope';
 import { useQuery } from '../../../hooks/useQuery';
@@ -21,20 +22,26 @@ const STYLE: Record<AttendanceMark, string> = {
   L: 'bg-sky-600 text-white border-sky-600',
   LATE: 'bg-amber-500 text-white border-amber-500'
 };
-const LABEL: Record<AttendanceMark, string> = { P: 'Present', A: 'Absent', L: 'Leave', LATE: 'Late' };
+const LABEL_KEY: Record<AttendanceMark, string> = {
+  P: 'teacher.attendance.present',
+  A: 'teacher.attendance.absent',
+  L: 'teacher.attendance.leave',
+  LATE: 'teacher.attendance.late'
+};
 
 const lastWorkingDay = () => (new Date().getDay() === 0 ? addDaysISO(-1) : todayISO());
 
 export const TeacherAttendanceRegister: React.FC = () => {
+  const { t, i18n } = useTranslation();
   const scope = useScope();
   const a = useQuery(() => academicsService.getTeacherAssignments(scope), [scope.schoolId, scope.userId]);
   const ct = a.data?.classTeacherOf ?? null;
   const [date, setDate] = useState(lastWorkingDay());
   const [session, setSession] = useState<AttendanceSession>(new Date().getHours() >= 12 ? 'AFTERNOON' : 'MORNING');
   const reg = useQuery(
-    () => (ct ? attendanceService.getRegister(scope, ct.id, date, session) : Promise.resolve({ ok: true as const, data: null })),
+    () => attendanceService.getRegister(scope, ct!.id, date, session),
     [scope.schoolId, ct?.id, date, session],
-    { autoRefresh: false }
+    { autoRefresh: false, enabled: Boolean(ct) }
   );
   const [marks, setMarks] = useState<Record<string, AttendanceMark>>({});
   const [reason, setReason] = useState('');
@@ -67,7 +74,7 @@ export const TeacherAttendanceRegister: React.FC = () => {
   const changed = saved ? rows.filter(r => r.mark !== marks[r.studentId]).length : 0;
 
   if (a.status === 'loading') return <LoadingBlock />;
-  if (!ct) return <EmptyState title="Attendance is recorded by the Class Teacher" />;
+  if (!ct) return <EmptyState title={t('teacher.attendance.onlyCt')} />;
 
   const cycle = (r: typeof rows[0]) => {
     setMarks(prev => {
@@ -99,25 +106,25 @@ export const TeacherAttendanceRegister: React.FC = () => {
     const r = await attendanceService.saveRegister(scope, { classSectionId: ct.id, date, session, marks, correctionReason: saved ? reason : undefined });
     setBusy(false);
     if (!r.ok) return setError(r.error);
-    setDone(saved ? 'Correction saved and recorded in history.' : 'Register saved.');
+    setDone(saved ? t('teacher.attendance.savedCorrectionMsg') : t('teacher.attendance.savedRegisterMsg'));
     reg.reload();
   };
 
   return (
     <div className="space-y-4 max-w-3xl xl:max-w-6xl">
       <div>
-        <p className="text-sm font-semibold text-blue-800">My Class Teacher responsibility</p>
-        <h1 className="text-xl font-bold">Attendance · Class {ct.grade}-{ct.section}</h1>
+        <p className="text-sm font-semibold text-blue-800">{t('teacher.nav.ctBadge')}</p>
+        <h1 className="text-xl font-bold">{t('teacher.attendance.title', { grade: ct.grade, section: ct.section })}</h1>
       </div>
       <div className="flex flex-wrap gap-2 items-end">
         <label className="block">
-          <span className="block text-sm font-semibold text-slate-700 mb-1">Date</span>
+          <span className="block text-sm font-semibold text-slate-700 mb-1">{t('teacher.attendance.date')}</span>
           <input type="date" value={date} max={todayISO()} onChange={e => setDate(e.target.value)} className={`${inputClass} py-2`} />
         </label>
         <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/70">
           {(['MORNING', 'AFTERNOON'] as const).map(s => (
             <button key={s} onClick={() => setSession(s)} className={`min-h-10 px-4 rounded-lg text-sm font-semibold ${session === s ? 'bg-white text-blue-800 shadow-sm' : 'text-slate-600'}`}>
-              {s === 'MORNING' ? 'Morning' : 'Afternoon'}
+              {s === 'MORNING' ? t('teacher.attendance.morning') : t('teacher.attendance.afternoon')}
             </button>
           ))}
         </div>
@@ -131,9 +138,9 @@ export const TeacherAttendanceRegister: React.FC = () => {
         <>
           <div className="flex flex-wrap items-center gap-2">
             <button onClick={allPresent} className="min-h-11 px-4 rounded-xl border border-blue-700 text-blue-800 font-semibold flex items-center gap-2 hover:bg-blue-50">
-              <CheckCheck className="w-4 h-4" /> Mark all present
+              <CheckCheck className="w-4 h-4" /> {t('teacher.attendance.markAllPresent')}
             </button>
-            <span className="text-sm text-slate-500">Then tap a student to change.</span>
+            <span className="text-sm text-slate-500">{t('teacher.attendance.tapHint')}</span>
           </div>
           <Panel className="divide-y divide-slate-100">
             {rows.map(r => {
@@ -145,16 +152,16 @@ export const TeacherAttendanceRegister: React.FC = () => {
                     <span className="block font-medium truncate">{r.name}</span>
                     {r.leave ? (
                       <span className="block text-xs font-semibold text-sky-800 dark:text-sky-300">
-                        ✓ Approved leave ({r.leave.fromDate} to {r.leave.toDate}) · Auto-applied
+                        ✓ {t('teacher.attendance.approvedLeave', { from: formatDate(r.leave.fromDate, i18n.language), to: formatDate(r.leave.toDate, i18n.language) })}
                       </span>
                     ) : m === 'L' ? (
                       <span className="block text-xs font-semibold text-sky-700 dark:text-sky-400">
-                        Leave (marked by teacher)
+                        {t('teacher.attendance.leaveByTeacher')}
                       </span>
                     ) : null}
                   </span>
                   <span className={`min-w-20 text-center px-2 py-1.5 rounded-lg border text-sm font-semibold ${m ? STYLE[m] : 'border-dashed border-slate-300 text-slate-400'}`}>
-                    {m ? LABEL[m] : 'Tap'}
+                    {m ? t(LABEL_KEY[m]) : t('teacher.attendance.tap')}
                   </span>
                 </button>
               );
@@ -163,22 +170,29 @@ export const TeacherAttendanceRegister: React.FC = () => {
 
           <Panel className="p-3.5 space-y-3">
             <div className="flex flex-wrap gap-1.5 text-sm">
-              <Pill tone="success">Present {counts.P}</Pill>
-              <Pill tone="danger">Absent {counts.A}</Pill>
-              <Pill tone="info">Leave {counts.L}</Pill>
-              <Pill tone="warning">Late {counts.LATE}</Pill>
-              {counts.unmarked > 0 && <Pill tone="neutral">Not marked {counts.unmarked}</Pill>}
+              <Pill tone="success">{t('teacher.attendance.present')} {counts.P}</Pill>
+              <Pill tone="danger">{t('teacher.attendance.absent')} {counts.A}</Pill>
+              <Pill tone="info">{t('teacher.attendance.leave')} {counts.L}</Pill>
+              <Pill tone="warning">{t('teacher.attendance.late')} {counts.LATE}</Pill>
+              {counts.unmarked > 0 && <Pill tone="neutral">{t('teacher.attendance.notMarked')} {counts.unmarked}</Pill>}
             </div>
             <p className="text-sm text-slate-600">
-              Confirm: {rows.length} students · {formatDate(date)} · {session === 'MORNING' ? 'Morning' : 'Afternoon'}
+              {t('teacher.attendance.confirmLine', {
+                count: rows.length,
+                date: formatDate(date, i18n.language),
+                session: session === 'MORNING' ? t('teacher.attendance.morning') : t('teacher.attendance.afternoon')
+              })}
             </p>
             {saved && (
               <>
-                <p className="text-xs text-slate-500">Saved {formatDateTime(saved.savedAt)}. {changed ? `${changed} change(s) since then.` : 'No changes.'}</p>
+                <p className="text-xs text-slate-500">
+                  {t('teacher.attendance.savedAt', { time: formatDateTime(saved.savedAt, i18n.language) })}{' '}
+                  {changed ? t('teacher.attendance.changesSince', { count: changed }) : t('teacher.attendance.noChanges')}
+                </p>
                 {changed > 0 && (
                   <label className="block">
-                    <span className="block text-sm font-semibold text-slate-700 mb-1">Reason for correction (required)</span>
-                    <input value={reason} onChange={e => setReason(e.target.value.slice(0, 200))} className={inputClass} placeholder="e.g. Student arrived late, not absent" />
+                    <span className="block text-sm font-semibold text-slate-700 mb-1">{t('teacher.attendance.reasonLabel')}</span>
+                    <input value={reason} onChange={e => setReason(e.target.value.slice(0, 200))} className={inputClass} placeholder={t('teacher.attendance.reasonPlaceholder')} />
                   </label>
                 )}
               </>
@@ -186,18 +200,18 @@ export const TeacherAttendanceRegister: React.FC = () => {
             <ErrorBox message={error} />
             {done && <p role="status" className="text-sm text-emerald-800">{done}</p>}
             <PrimaryButton onClick={save} loading={busy} disabled={counts.unmarked > 0 || (Boolean(saved) && changed === 0)}>
-              {saved ? 'Save correction' : 'Save register'}
+              {saved ? t('teacher.attendance.saveCorrection') : t('teacher.attendance.saveRegister')}
             </PrimaryButton>
           </Panel>
 
           {saved && saved.history.length > 0 && (
             <Panel className="p-3.5">
-              <p className="font-semibold flex items-center gap-2 mb-2"><History className="w-4 h-4" /> Correction history</p>
+              <p className="font-semibold flex items-center gap-2 mb-2"><History className="w-4 h-4" /> {t('teacher.attendance.historyTitle')}</p>
               <ul className="space-y-1.5 text-sm">
                 {saved.history.map((h, i) => (
                   <li key={i}>
-                    {formatDateTime(h.at)} · {h.reason} ·{' '}
-                    {h.changes.map(c => `${rows.find(r => r.studentId === c.studentId)?.rollNumber}: ${LABEL[c.from]}→${LABEL[c.to]}`).join(', ')}
+                    {formatDateTime(h.at, i18n.language)} · {h.reason} ·{' '}
+                    {h.changes.map(c => `${rows.find(r => r.studentId === c.studentId)?.rollNumber}: ${t(LABEL_KEY[c.from])}→${t(LABEL_KEY[c.to])}`).join(', ')}
                   </li>
                 ))}
               </ul>

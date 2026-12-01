@@ -3,7 +3,7 @@
  * Navigation is passed in as groups so each portal decides what it shows (e.g. the Class Teacher group
  * appears only for Class Teachers).
  */
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, LogOut, Menu, X } from 'lucide-react';
@@ -50,6 +50,15 @@ export const StaffShell: React.FC<StaffShellProps> = ({ groups, bottom, roleLabe
   const location = useLocation();
   const goBack = useGoBack();
 
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawer(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawer]);
+
   const signOut = () => {
     logout();
     navigate('/login', { replace: true });
@@ -91,7 +100,7 @@ export const StaffShell: React.FC<StaffShellProps> = ({ groups, bottom, roleLabe
             <Menu className="w-5 h-5" />
           </button>
           {!isHome(location.pathname) && (
-            <button className="w-11 h-11 -ml-1 flex items-center justify-center rounded-xl hover:bg-white/15" onClick={goBack} aria-label={t('staff.back')}>
+            <button className="lg:hidden w-11 h-11 -ml-1 flex items-center justify-center rounded-xl hover:bg-white/15" onClick={goBack} aria-label={t('staff.back')}>
               <ChevronLeft className="w-6 h-6" />
             </button>
           )}
@@ -113,7 +122,7 @@ export const StaffShell: React.FC<StaffShellProps> = ({ groups, bottom, roleLabe
 
       <div className="flex max-w-[1400px] mx-auto">
         <aside className="hidden lg:block w-[272px] shrink-0 border-r border-slate-200 bg-white min-h-[calc(100dvh-4rem)] p-3">{nav(groups)}</aside>
-        <main className="flex-1 min-w-0 p-4 sm:p-6 pb-32 lg:pb-8" key={`${session?.role}:${session?.schoolId}`}>
+        <main className="flex-1 min-w-0 p-4 sm:p-6 pb-36 lg:pb-8" key={`${session?.role}:${session?.schoolId}`}>
           {tenant.status === 'loading' ? <LoadingBlock /> : tenant.status === 'error' ? <ErrorState message={tenant.error} onRetry={reloadTenant} /> : (
             <Suspense fallback={<LoadingBlock />}>
               <div key={location.pathname} className="fs-rise"><Outlet /></div>

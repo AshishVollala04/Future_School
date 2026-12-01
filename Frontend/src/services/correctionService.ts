@@ -13,6 +13,7 @@ import { authService } from './authService';
 import { auditService } from './auditService';
 import { todayISO } from '../utils/date';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { ApiCorrectionService } from './api/governanceApiServices';
 
 export interface CorrectableRow {
@@ -197,4 +198,12 @@ class MockCorrectionService implements CorrectionService {
   }
 }
 
-export const correctionService: CorrectionService = USE_BACKEND ? new ApiCorrectionService() : new MockCorrectionService();
+function dedupeCorrections(base: CorrectionService): CorrectionService {
+  return {
+    ...base,
+    listCorrectable: createScopedDeduper(s => base.listCorrectable(s), undefined, 3000),
+    listForClassTeacher: createScopedDeduper((s, classSectionId: string) => base.listForClassTeacher(s, classSectionId), id => id, 3000)
+  };
+}
+
+export const correctionService: CorrectionService = USE_BACKEND ? dedupeCorrections(new ApiCorrectionService()) : new MockCorrectionService();

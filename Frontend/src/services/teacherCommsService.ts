@@ -12,6 +12,7 @@ import { getDb, saveDb } from '../mock/db';
 import { AccessDenied, guarded, RuleError } from './mock/guard';
 import { todayISO } from '../utils/date';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { api } from './api/http';
 
 export type TeacherThread = MessageThread & { studentName?: string; classLabel?: string };
@@ -131,4 +132,12 @@ class ApiTeacherCommsService implements TeacherCommsService {
     api.post<{ id: string; studentId: string; status: HomeworkStatus }>(`/api/staff/homework/${encodeURIComponent(homeworkId)}/status`, { studentId, status });
 }
 
-export const teacherCommsService: TeacherCommsService = USE_BACKEND ? new ApiTeacherCommsService() : new MockTeacherCommsService();
+function dedupeTeacherComms(base: TeacherCommsService): TeacherCommsService {
+  return {
+    ...base,
+    inbox: createScopedDeduper(s => base.inbox(s), undefined, 3000),
+    myHomework: createScopedDeduper(s => base.myHomework(s), undefined, 3000)
+  };
+}
+
+export const teacherCommsService: TeacherCommsService = USE_BACKEND ? dedupeTeacherComms(new ApiTeacherCommsService()) : new MockTeacherCommsService();

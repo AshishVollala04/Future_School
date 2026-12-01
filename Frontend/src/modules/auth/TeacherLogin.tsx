@@ -7,25 +7,12 @@
  */
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ShieldCheck } from 'lucide-react';
 import { authService } from '../../services/authService';
 import { AuthSession, MembershipOption, OtpChallenge, StaffVerification } from '../../types/session';
-import { ErrorBox, LinkButton, MembershipPicker, MobileField, OtpField, PrimaryButton, inputClass } from './authUi';
+import { ErrorBox, LinkButton, MembershipPicker, MobileField, OtpField, PinBoxes, PrimaryButton, SlowServerHint, userInitials } from './authUi';
 
 type Step = 'QUICK' | 'MOBILE' | 'OTP' | 'PICK' | 'PIN';
-
-const PinInput: React.FC<{ value: string; onChange: (v: string) => void; label: string }> = ({ value, onChange, label }) => (
-  <input
-    type="password"
-    inputMode="numeric"
-    autoFocus
-    maxLength={4}
-    value={value}
-    onChange={e => onChange(e.target.value.replace(/\D/g, '').slice(0, 4))}
-    placeholder="••••"
-    aria-label={label}
-    className={`${inputClass} text-center text-xl font-mono tracking-[0.5em]`}
-  />
-);
 
 export const TeacherLogin: React.FC<{ onSession: (s: AuthSession) => void }> = ({ onSession }) => {
   const { t } = useTranslation();
@@ -68,11 +55,11 @@ export const TeacherLogin: React.FC<{ onSession: (s: AuthSession) => void }> = (
     reset();
   };
 
-  const quickSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitQuickPin = async (pinValue: string) => {
+    if (busy || pinValue.length !== 4) return;
     setError(null);
     setBusy(true);
-    const r = await authService.pinSignIn(pin);
+    const r = await authService.pinSignIn(pinValue);
     setBusy(false);
     if (r.ok) return onSession(r.data);
     setPin('');
@@ -82,6 +69,11 @@ export const TeacherLogin: React.FC<{ onSession: (s: AuthSession) => void }> = (
       setDevice(null);
       reset();
     }
+  };
+
+  const quickSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitQuickPin(pin);
   };
 
   const sendOtp = async (e: React.FormEvent) => {
@@ -106,6 +98,13 @@ export const TeacherLogin: React.FC<{ onSession: (s: AuthSession) => void }> = (
   };
 
   const start = async (option: MembershipOption, ticket: string, pinValue?: string, forgotPin?: boolean) => {
+    if (option.requiresPin && !forgotPin && !pinValue) {
+      setError(null);
+      setChosen(option);
+      setPin('');
+      setStep('PIN');
+      return;
+    }
     setError(null);
     setBusyId(option.membershipId);
     const r = await authService.startTeacherSession(ticket, option.membershipId, pinValue, forgotPin);
@@ -146,19 +145,41 @@ export const TeacherLogin: React.FC<{ onSession: (s: AuthSession) => void }> = (
   if (step === 'QUICK' && device) {
     return (
       <form className="space-y-4" onSubmit={quickSignIn}>
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">{t('login.welcomeBack', { name: device.name })}</h2>
-          <p className="text-sm text-slate-600">{device.schoolName} · {device.mobile}</p>
-          <p className="text-sm text-slate-600 mt-1">{t('login.pinOnlyHelp')}</p>
+        <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 flex items-center gap-3">
+          <div className="w-11 h-11 rounded-full bg-blue-700 text-white font-bold text-sm flex items-center justify-center shrink-0">
+            {userInitials(device.name, 'T')}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-bold text-slate-900 truncate">{t('login.welcomeBack', { name: device.name })}</h2>
+            <p className="text-xs text-slate-600 font-medium truncate">{device.schoolName} · {device.mobile}</p>
+            <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              {t('login.trustedDeviceBadge')}
+            </span>
+          </div>
         </div>
-        {!locked && <PinInput value={pin} onChange={setPin} label={t('login.enterPin')} />}
+        {!locked && (
+          <PinBoxes
+            value={pin}
+            onChange={setPin}
+            onComplete={submitQuickPin}
+            label={t('login.enterPin')}
+            disabled={busy}
+          />
+        )}
         <ErrorBox message={error} />
+        <SlowServerHint active={busy} />
         {locked ? (
           <PrimaryButton type="button" onClick={forgotFromQuick}>{t('login.resetPinWithSms')}</PrimaryButton>
         ) : (
-          <PrimaryButton type="submit" loading={busy} disabled={pin.length !== 4}>{t('login.continue')}</PrimaryButton>
+          <PrimaryButton type="submit" loading={busy} disabled={pin.length !== 4}>{t('login.loginWithPin')}</PrimaryButton>
         )}
-        <div className="flex flex-col items-start gap-1">
+        <div className="pt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-t border-slate-100">
+          {!locked && (
+            <LinkButton onClick={() => { setError(null); setForgot(false); reset(); }}>
+              {t('login.loginWithOtpInstead')}
+            </LinkButton>
+          )}
           {!locked && <LinkButton onClick={forgotFromQuick}>{t('login.forgotPin')}</LinkButton>}
           <LinkButton onClick={notMe}>{t('login.notYou')}</LinkButton>
         </div>
@@ -193,7 +214,15 @@ export const TeacherLogin: React.FC<{ onSession: (s: AuthSession) => void }> = (
           <h2 className="text-lg font-bold text-slate-900">{t('login.enterPin')}</h2>
           <p className="text-sm text-slate-600">{chosen.schoolName} · {chosen.title}</p>
         </div>
-        {!locked && <PinInput value={pin} onChange={setPin} label={t('login.enterPin')} />}
+        {!locked && (
+          <PinBoxes
+            value={pin}
+            onChange={setPin}
+            onComplete={p => start(chosen, verified.ticket, p)}
+            label={t('login.enterPin')}
+            disabled={Boolean(busyId)}
+          />
+        )}
         <ErrorBox message={error} />
         {locked ? (
           // The SMS code was just verified: set a new PIN with it, no second SMS.
@@ -220,10 +249,14 @@ export const TeacherLogin: React.FC<{ onSession: (s: AuthSession) => void }> = (
         </>
       )}
       <ErrorBox message={error} />
+      <SlowServerHint active={busy || Boolean(busyId)} />
       <PrimaryButton type="submit" loading={busy || Boolean(busyId)} disabled={step === 'OTP' ? code.length !== 6 : mobile.length !== 10}>
         {step === 'OTP' ? t('login.verify') : t('login.sendCode')}
       </PrimaryButton>
-      {device && step === 'MOBILE' && <LinkButton onClick={() => { setForgot(false); setError(null); setStep('QUICK'); }}>{t('login.cancel')}</LinkButton>}
+      {step === 'MOBILE' && !forgot && (
+        <p className="text-xs text-slate-500">{t('login.firstTimeTrustNote')}</p>
+      )}
+      {device && step === 'MOBILE' && <LinkButton onClick={() => { setForgot(false); setError(null); setStep('QUICK'); }}>{t('login.useQuickPinInstead')}</LinkButton>}
     </form>
   );
 };

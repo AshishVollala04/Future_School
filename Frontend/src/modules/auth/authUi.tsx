@@ -2,9 +2,9 @@
  * Shared building blocks for the sign-in flows.
  * Pure presentation: no credential logic, no storage.
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertCircle, ChevronRight, FlaskConical, RotateCw, School } from 'lucide-react';
+import { AlertCircle, ChevronRight, Eye, EyeOff, FlaskConical, RotateCw, School } from 'lucide-react';
 import { ChildInfo } from '../../types/roles';
 import { MembershipOption, OtpChallenge } from '../../types/session';
 
@@ -121,8 +121,105 @@ function useNow(active: boolean) {
 }
 
 const fmt = (ms: number) => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
+  const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+export function userInitials(name: string, fallback = 'U'): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return fallback;
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+/** Shared 4-box MPIN input with Show/Hide toggle, keyboard navigation, paste, and optional auto-submit on 4th digit. */
+export const PinBoxes: React.FC<{
+  value: string;
+  onChange: (v: string) => void;
+  onComplete?: (pin: string) => void;
+  label: string;
+  disabled?: boolean;
+}> = ({ value, onChange, onComplete, label, disabled }) => {
+  const { t } = useTranslation();
+  const [show, setShow] = useState(false);
+  const refs = useRef<Array<HTMLInputElement | null>>([]);
+  const digits = [0, 1, 2, 3].map(i => value[i] ?? '');
+
+  const updateAt = (idx: number, raw: string) => {
+    const clean = raw.replace(/\D/g, '');
+    if (!clean) {
+      const next = digits.map((d, i) => (i === idx ? '' : d)).join('');
+      onChange(next);
+      return;
+    }
+    if (clean.length > 1) {
+      const next = clean.slice(0, 4);
+      onChange(next);
+      refs.current[Math.min(3, next.length - 1)]?.focus();
+      if (next.length === 4) onComplete?.(next);
+      return;
+    }
+    const nextArr = [...digits];
+    nextArr[idx] = clean;
+    const next = nextArr.join('').slice(0, 4);
+    onChange(next);
+    if (idx < 3) refs.current[idx + 1]?.focus();
+    if (next.length === 4) onComplete?.(next);
+  };
+
+  const onKeyDown = (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !digits[idx] && idx > 0) {
+      e.preventDefault();
+      const nextArr = [...digits];
+      nextArr[idx - 1] = '';
+      onChange(nextArr.join(''));
+      refs.current[idx - 1]?.focus();
+    } else if (e.key === 'ArrowLeft' && idx > 0) {
+      e.preventDefault();
+      refs.current[idx - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && idx < 3) {
+      e.preventDefault();
+      refs.current[idx + 1]?.focus();
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="text-sm font-medium text-slate-700">{label}</span>
+        <button
+          type="button"
+          onClick={() => setShow(s => !s)}
+          className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-900"
+          aria-label={show ? t('login.hidePin') : t('login.showPin')}
+        >
+          {show ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+          {show ? t('login.hidePin') : t('login.showPin')}
+        </button>
+      </div>
+      <div className="grid grid-cols-4 gap-2.5" role="group" aria-label={label}>
+        {[0, 1, 2, 3].map(idx => (
+          <input
+            key={idx}
+            ref={el => { refs.current[idx] = el; }}
+            type={show ? 'text' : 'password'}
+            inputMode="numeric"
+            autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+            autoFocus={idx === 0}
+            maxLength={4}
+            disabled={disabled}
+            value={digits[idx]}
+            onChange={e => updateAt(idx, e.target.value)}
+            onKeyDown={e => onKeyDown(idx, e)}
+            onFocus={e => e.currentTarget.select()}
+            aria-label={`${label} ${idx + 1}`}
+            placeholder="•"
+            className="min-h-13 w-full rounded-xl border border-slate-300 bg-white text-center text-xl font-mono font-bold text-slate-900 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 disabled:bg-slate-100"
+          />
+        ))}
+      </div>
+    </div>
+  );
 };
 
 /** 6-digit OTP entry with expiry countdown, resend cooldown and mock hint. */
@@ -220,38 +317,40 @@ export const ChildPicker: React.FC<{
   );
 };
 
-const ROLE_LABEL: Record<MembershipOption['role'], string> = {
-  PARENT: 'Parent',
-  TEACHER: 'Teacher',
-  PRINCIPAL: 'Principal',
-  ADMIN: 'Admin'
-};
-
 /** Role + school picker when one identity has several memberships. */
 export const MembershipPicker: React.FC<{
   options: MembershipOption[];
   onPick: (o: MembershipOption) => void;
   busyId?: string | null;
-}> = ({ options, onPick, busyId }) => (
-  <ul className="space-y-2">
-    {options.map(o => (
-      <li key={o.membershipId}>
-        <button
-          type="button"
-          onClick={() => onPick(o)}
-          disabled={Boolean(busyId)}
-          className="w-full min-h-16 px-3.5 py-3 rounded-2xl border border-slate-200 hover:border-blue-600 hover:bg-blue-50 flex items-center gap-3 text-left disabled:opacity-60"
-        >
-          <span className="flex-1 min-w-0">
-            <span className="flex items-center gap-2">
-              <span className="text-base font-semibold text-slate-900 truncate">{o.schoolName}</span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-900">{ROLE_LABEL[o.role]}</span>
+}> = ({ options, onPick, busyId }) => {
+  const { t } = useTranslation();
+  const roleLabel: Record<MembershipOption['role'], string> = {
+    PARENT: t('login.tabParent'),
+    TEACHER: t('login.tabTeacher'),
+    PRINCIPAL: t('principal.role'),
+    ADMIN: 'Admin'
+  };
+  return (
+    <ul className="space-y-2">
+      {options.map(o => (
+        <li key={o.membershipId}>
+          <button
+            type="button"
+            onClick={() => onPick(o)}
+            disabled={Boolean(busyId)}
+            className="w-full min-h-16 px-3.5 py-3 rounded-2xl border border-slate-200 hover:border-blue-600 hover:bg-blue-50 flex items-center gap-3 text-left disabled:opacity-60"
+          >
+            <span className="flex-1 min-w-0">
+              <span className="flex items-center gap-2">
+                <span className="text-base font-semibold text-slate-900 truncate">{o.schoolName}</span>
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-900">{roleLabel[o.role]}</span>
+              </span>
+              <span className="block text-sm text-slate-500 truncate">{o.title}</span>
             </span>
-            <span className="block text-sm text-slate-500 truncate">{o.title}</span>
-          </span>
-          {busyId === o.membershipId ? <RotateCw className="w-4 h-4 animate-spin text-blue-700" /> : <ChevronRight className="w-5 h-5 text-slate-400" />}
-        </button>
-      </li>
-    ))}
-  </ul>
-);
+            {busyId === o.membershipId ? <RotateCw className="w-4 h-4 animate-spin text-blue-700" /> : <ChevronRight className="w-5 h-5 text-slate-400" />}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+};

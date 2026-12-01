@@ -9,6 +9,7 @@
  *   TeacherSignInPin  the "Sign-in PIN" page: change it (needs a fresh OTP).
  */
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../context/AuthContext';
 import { useScope } from '../../../hooks/useScope';
 import { useQuery } from '../../../hooks/useQuery';
@@ -24,6 +25,7 @@ export const TeacherPinSetup: React.FC<{ onDone: () => void; resetting?: boolean
 };
 
 export const TeacherSignInPin: React.FC = () => {
+  const { t, i18n } = useTranslation();
   const scope = useScope();
   const { promptSensitiveActionAuth } = useAuth();
   const q = useQuery(() => authService.getMyPin(scope), [scope.schoolId, scope.userId]);
@@ -36,10 +38,10 @@ export const TeacherSignInPin: React.FC = () => {
 
   const change = (pin: string) => {
     setDone(null);
-    promptSensitiveActionAuth('Change sign-in PIN', async token => {
+    promptSensitiveActionAuth(t('teacher.pinPage.stepTitle'), async token => {
       const r = await authService.setMyPin(scope, pin, token);
       if (!r.ok) return setError(r.error);
-      setDone('PIN changed. Use it next time you sign in.');
+      setDone(t('teacher.pinPage.changedMsg'));
       q.reload();
     }, 'SENSITIVE_STAFF_ACTION');
   };
@@ -47,21 +49,25 @@ export const TeacherSignInPin: React.FC = () => {
   return (
     <div className="space-y-5 max-w-xl">
       <div>
-        <h1 className="text-xl font-bold">Sign-in PIN</h1>
-        <p className="text-sm text-slate-600">On this device you sign in with your 4-digit PIN only. An SMS code is needed only on a new device or if you forget the PIN.</p>
+        <h1 className="text-xl font-bold">{t('teacher.pinPage.title')}</h1>
+        <p className="text-sm text-slate-600">{t('teacher.pinPage.subtitle')}</p>
       </div>
 
       <Panel className="p-4 flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold">PIN is on</p>
-          <p className="text-sm text-slate-500">{s.updatedAt ? `Last changed ${formatDateTime(new Date(s.updatedAt).toISOString())}.` : 'Asked every time you sign in.'}</p>
+          <p className="font-semibold">{s.locked ? t('teacher.pinPage.statusLocked') : t('teacher.pinPage.statusOn')}</p>
+          <p className="text-sm text-slate-500">
+            {s.updatedAt
+              ? t('teacher.pinPage.lastChanged', { time: formatDateTime(new Date(s.updatedAt).toISOString(), i18n.language) })
+              : t('teacher.pinPage.askedEveryTime')}
+          </p>
         </div>
-        <Pill tone={s.locked ? 'danger' : 'success'}>{s.locked ? 'locked' : 'on'}</Pill>
+        <Pill tone={s.locked ? 'danger' : 'success'}>{s.locked ? t('teacher.pinPage.pillLocked') : t('teacher.pinPage.pillOn')}</Pill>
       </Panel>
 
       {done && <p role="status" className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-900">{done}</p>}
-      <PinForm title="Change PIN" button="Change PIN" onSubmit={change} error={error} setError={setError} />
-      <p className="text-xs text-slate-500">We confirm a change with a new SMS code. Forgot your PIN, or locked after 5 wrong tries? Tap "Forgot PIN?" on the sign-in screen.</p>
+      <PinForm title={t('teacher.pinPage.formTitle')} button={t('teacher.pinPage.formBtn')} onSubmit={change} error={error} setError={setError} />
+      <p className="text-xs text-slate-500">{t('teacher.pinPage.helpFooter')}</p>
     </div>
   );
 };

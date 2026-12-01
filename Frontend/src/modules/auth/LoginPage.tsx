@@ -22,7 +22,15 @@ import { StaffEmailLogin } from './StaffEmailLogin';
 
 type Tab = 'PARENT' | 'TEACHER' | 'STAFF';
 
-export const homePathFor = (role: string) => `/${role.toLowerCase()}/dashboard`;
+const ROLE_HOMES: Record<string, string> = {
+  STUDENT: '/student/dashboard',
+  PARENT: '/parent/home',
+  TEACHER: '/teacher/today',
+  PRINCIPAL: '/principal/home',
+  ADMIN: '/admin/home'
+};
+
+export const homePathFor = (role: string) => ROLE_HOMES[role] ?? `/${role.toLowerCase()}/dashboard`;
 
 import { APP_VARIANT, allowsRole } from '../../app/appVariant';
 import { USE_BACKEND } from '../../app/backendConfig';

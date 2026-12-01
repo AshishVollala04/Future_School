@@ -5,7 +5,7 @@ const SRC = new URL('../../src/', import.meta.url).href;
 const mem: Record<string, string> = {};
 (globalThis as any).window = { location: { origin: 'http://x' }, localStorage: { getItem: (k: string) => (k in mem ? mem[k] : null), setItem: (k: string, v: string) => { mem[k] = v; }, removeItem: (k: string) => { delete mem[k]; }, key: (i: number) => Object.keys(mem)[i] ?? null, get length() { return Object.keys(mem).length; } } };
 const { authService: a } = await import(SRC + 'services/authService.ts');
-const { pinWeakness } = await import(SRC + 'utils/pin.ts');
+const { pinWeakness, pinWeaknessReason } = await import(SRC + 'utils/pin.ts');
 const check = (n: string, c: boolean, x?: any) => console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : '  -> ' + JSON.stringify(x)));
 const code = (c: any) => c.mockHint.match(/\d{6}/)[0];
 
@@ -28,6 +28,14 @@ check('2580 is allowed', pinWeakness('2580', '9848022222') === null);
 check('1111 / 1234 / 4321 / 0123 refused', ['1111', '1234', '4321', '0123'].every(p => pinWeakness(p) !== null));
 check('part of mobile refused', pinWeakness('9848', '9848022222') !== null && pinWeakness('2223', '9848012223') !== null);
 check('not 4 digits refused', pinWeakness('12a4') !== null && pinWeakness('12345') !== null);
+check(
+  'pinWeaknessReason maps all 4 rule codes',
+  pinWeaknessReason('12a4') === 'digits' &&
+    pinWeaknessReason('1111') === 'same' &&
+    pinWeaknessReason('1234') === 'sequence' &&
+    pinWeaknessReason('9848', '9848022222') === 'mobile' &&
+    pinWeaknessReason('2580', '9848022222') === null
+);
 
 // Asked after the OTP; the ticket survives while typing
 let v = await verified('9848022222');

@@ -16,6 +16,7 @@ import { AccessDenied, guarded, RuleError, studentInScope } from './mock/guard';
 import { auditService } from './auditService';
 import { todayISO } from '../utils/date';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { ApiCommunicationService } from './api/commsApiServices';
 
 export interface Recipient {
@@ -221,4 +222,11 @@ class MockCommunicationService implements CommunicationService {
   }
 }
 
-export const communicationService: CommunicationService = USE_BACKEND ? new ApiCommunicationService() : new MockCommunicationService();
+function dedupeComms(base: CommunicationService): CommunicationService {
+  return {
+    ...base,
+    getNotices: createScopedDeduper(s => base.getNotices(s), undefined, 3000)
+  };
+}
+
+export const communicationService: CommunicationService = USE_BACKEND ? dedupeComms(new ApiCommunicationService()) : new MockCommunicationService();

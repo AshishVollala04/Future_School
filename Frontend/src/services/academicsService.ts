@@ -9,6 +9,7 @@ import { getDb } from '../mock/db';
 import { AccessDenied, guarded, studentInScope } from './mock/guard';
 import { addDaysISO, todayISO } from '../utils/date';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { ApiAcademicsService } from './api/parentApiServices';
 import { ApiStaffAcademics } from './api/staffApiServices';
 import { withApiTimetable } from './api/leaveApiServices';
@@ -170,6 +171,15 @@ class MockAcademicsService implements AcademicsService {
   }
 }
 
+function dedupeAcademics(base: AcademicsService): AcademicsService {
+  return {
+    ...base,
+    getTeacherAssignments: createScopedDeduper(s => base.getTeacherAssignments(s), undefined, 10_000),
+    listClasses: createScopedDeduper(s => base.listClasses(s), undefined, 10_000),
+    getMyPeriods: createScopedDeduper((s, day: number) => base.getMyPeriods(s, day), day => String(day), 3000)
+  };
+}
+
 export const academicsService: AcademicsService = USE_BACKEND
-  ? withApiHomework(withApiTimetable(new ApiStaffAcademics(new ApiAcademicsService(new MockAcademicsService())).wrap()))
+  ? dedupeAcademics(withApiHomework(withApiTimetable(new ApiStaffAcademics(new ApiAcademicsService(new MockAcademicsService())).wrap())))
   : new MockAcademicsService();

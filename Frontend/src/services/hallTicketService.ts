@@ -21,6 +21,7 @@ import { authService } from './authService';
 import { auditService } from './auditService';
 import { formatINR, todayISO } from '../utils/date';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { ApiHallTicketService } from './api/parentApiServices';
 import { withStaffHallTickets } from './api/staffApiServices';
 
@@ -148,6 +149,13 @@ class MockHallTicketService implements HallTicketService {
   }
 }
 
+function dedupeHallTickets(base: HallTicketService): HallTicketService {
+  return {
+    ...base,
+    listForClass: createScopedDeduper((s, classSectionId: string, examId?: string) => base.listForClass(s, classSectionId, examId), (id, examId) => `${id}:${examId ?? ''}`, 3000)
+  };
+}
+
 export const hallTicketService: HallTicketService = USE_BACKEND
-  ? withStaffHallTickets(new ApiHallTicketService(new MockHallTicketService()))
+  ? dedupeHallTickets(withStaffHallTickets(new ApiHallTicketService(new MockHallTicketService())))
   : new MockHallTicketService();

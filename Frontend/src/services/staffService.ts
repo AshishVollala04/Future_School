@@ -13,7 +13,7 @@ import { computeStatus } from './hallTicketService';
 import { auditService } from './auditService';
 import { addDaysISO, todayISO } from '../utils/date';
 import { USE_BACKEND } from '../app/backendConfig';
-import { onStaffDataChanged } from '../app/staffEvents';
+import { createScopedDeduper } from './dedupeCall';
 import { withApiCounts } from './api/governanceApiServices';
 import { withApiTeacherLeave } from './api/leaveApiServices';
 
@@ -158,27 +158,9 @@ class MockStaffService implements StaffService {
 }
 
 function dedupeOverview(base: StaffService): StaffService {
-  let inflight: { key: string; at: number; promise: ReturnType<StaffService['getOverview']> } | null = null;
-  let subscribed = false;
   return {
     ...base,
-    getOverview: scope => {
-      if (!subscribed) {
-        subscribed = true;
-        onStaffDataChanged(() => {
-          inflight = null;
-        });
-      }
-      const key = `${scope.schoolId}:${scope.userId}:${scope.role}`;
-      const now = Date.now();
-      if (inflight && inflight.key === key && now - inflight.at < 1500) return inflight.promise;
-      const promise = base.getOverview(scope).then(r => {
-        if (!r.ok && inflight?.promise === promise) inflight = null;
-        return r;
-      });
-      inflight = { key, at: now, promise };
-      return promise;
-    }
+    getOverview: createScopedDeduper(s => base.getOverview(s), undefined, 1500)
   };
 }
 

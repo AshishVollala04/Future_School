@@ -6,112 +6,15 @@
  *   PIN     after the SMS code when a PIN exists ("Forgot PIN?" uses the same code: no second SMS).
  * After an SMS sign-in, the parent app asks the server to trust this phone (ParentShell).
  */
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { authService } from '../../services/authService';
 import { AuthSession, OtpChallenge, ParentVerification } from '../../types/session';
 import { ChildInfo } from '../../types/roles';
-import { ChildPicker, ErrorBox, LinkButton, MobileField, OtpField, PrimaryButton } from './authUi';
+import { ChildPicker, ErrorBox, LinkButton, MobileField, OtpField, PinBoxes, PrimaryButton, userInitials } from './authUi';
 
 type Step = 'QUICK' | 'MOBILE' | 'OTP' | 'CHILD' | 'PIN';
-
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'P';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-/** HDFC-style 4-box MPIN input with Eye toggle, keyboard navigation, paste, and auto-submit on 4th digit. */
-const HdfcPinBoxes: React.FC<{
-  value: string;
-  onChange: (v: string) => void;
-  onComplete?: (pin: string) => void;
-  label: string;
-  disabled?: boolean;
-}> = ({ value, onChange, onComplete, label, disabled }) => {
-  const { t } = useTranslation();
-  const [show, setShow] = useState(false);
-  const refs = useRef<Array<HTMLInputElement | null>>([]);
-  const digits = [0, 1, 2, 3].map(i => value[i] ?? '');
-
-  const updateAt = (idx: number, raw: string) => {
-    const clean = raw.replace(/\D/g, '');
-    if (!clean) {
-      const next = digits.map((d, i) => (i === idx ? '' : d)).join('');
-      onChange(next);
-      return;
-    }
-    if (clean.length > 1) {
-      const next = clean.slice(0, 4);
-      onChange(next);
-      refs.current[Math.min(3, next.length - 1)]?.focus();
-      if (next.length === 4) onComplete?.(next);
-      return;
-    }
-    const nextArr = [...digits];
-    nextArr[idx] = clean;
-    const next = nextArr.join('').slice(0, 4);
-    onChange(next);
-    if (idx < 3) refs.current[idx + 1]?.focus();
-    if (next.length === 4) onComplete?.(next);
-  };
-
-  const onKeyDown = (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace' && !digits[idx] && idx > 0) {
-      e.preventDefault();
-      const nextArr = [...digits];
-      nextArr[idx - 1] = '';
-      onChange(nextArr.join(''));
-      refs.current[idx - 1]?.focus();
-    } else if (e.key === 'ArrowLeft' && idx > 0) {
-      e.preventDefault();
-      refs.current[idx - 1]?.focus();
-    } else if (e.key === 'ArrowRight' && idx < 3) {
-      e.preventDefault();
-      refs.current[idx + 1]?.focus();
-    }
-  };
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-slate-700">{label}</span>
-        <button
-          type="button"
-          onClick={() => setShow(s => !s)}
-          className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-900"
-          aria-label={show ? t('login.hidePin') : t('login.showPin')}
-        >
-          {show ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-          {show ? t('login.hidePin') : t('login.showPin')}
-        </button>
-      </div>
-      <div className="grid grid-cols-4 gap-2.5" role="group" aria-label={label}>
-        {[0, 1, 2, 3].map(idx => (
-          <input
-            key={idx}
-            ref={el => { refs.current[idx] = el; }}
-            type={show ? 'text' : 'password'}
-            inputMode="numeric"
-            autoComplete={idx === 0 ? 'one-time-code' : 'off'}
-            autoFocus={idx === 0}
-            maxLength={4}
-            disabled={disabled}
-            value={digits[idx]}
-            onChange={e => updateAt(idx, e.target.value)}
-            onKeyDown={e => onKeyDown(idx, e)}
-            onFocus={e => e.currentTarget.select()}
-            aria-label={`${label} ${idx + 1}`}
-            placeholder="•"
-            className="min-h-13 w-full rounded-xl border border-slate-300 bg-white text-center text-xl font-mono font-bold text-slate-900 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600 disabled:bg-slate-100"
-          />
-        ))}
-      </div>
-    </div>
-  );
-};
 
 export const ParentLogin: React.FC<{ onSession: (s: AuthSession) => void }> = ({ onSession }) => {
   const { t } = useTranslation();
@@ -246,7 +149,7 @@ export const ParentLogin: React.FC<{ onSession: (s: AuthSession) => void }> = ({
       <form className="space-y-4" onSubmit={quickSignIn}>
         <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 flex items-center gap-3">
           <div className="w-11 h-11 rounded-full bg-blue-700 text-white font-bold text-sm flex items-center justify-center shrink-0">
-            {initials(device.name)}
+            {userInitials(device.name, 'P')}
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-base font-bold text-slate-900 truncate">{t('login.welcomeBack', { name: device.name })}</h2>
@@ -258,7 +161,7 @@ export const ParentLogin: React.FC<{ onSession: (s: AuthSession) => void }> = ({
           </div>
         </div>
         {!locked && (
-          <HdfcPinBoxes
+          <PinBoxes
             value={pin}
             onChange={setPin}
             onComplete={submitQuickPin}
@@ -315,7 +218,7 @@ export const ParentLogin: React.FC<{ onSession: (s: AuthSession) => void }> = ({
           <p className="text-sm text-slate-600">{verified.guardianName}</p>
         </div>
         {!locked && (
-          <HdfcPinBoxes
+          <PinBoxes
             value={pin}
             onChange={setPin}
             onComplete={p => pick(chosen, verified.ticket, p, false)}

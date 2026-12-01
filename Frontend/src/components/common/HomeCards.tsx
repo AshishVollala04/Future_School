@@ -4,22 +4,24 @@
  */
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { ChevronRight, Megaphone } from 'lucide-react';
 
 /**
  * One quick card. `alert` shows the orange dot and colours the status line.
  * Default: fixed width for a swipeable row on phones. `fill`: fills its grid cell (fixed grids, e.g. 2×2).
  */
-export const QuickCard: React.FC<{ to: string; icon: React.ReactNode; tint: string; title: string; status: string; alert?: boolean; fill?: boolean }> = ({
+export const QuickCard: React.FC<{ to: string; icon: React.ReactNode; tint: string; title: string; status: string; alert?: boolean; fill?: boolean; className?: string }> = ({
   to,
   icon,
   tint,
   title,
   status,
   alert,
-  fill
+  fill,
+  className = ''
 }) => (
-  <Link to={to} className={`lift rounded-3xl bg-white shadow-card border border-slate-100 p-4 relative min-w-0 ${fill ? 'block w-full h-full' : 'snap-start shrink-0 w-40 md:w-auto'}`}>
+  <Link to={to} className={`lift rounded-3xl bg-white shadow-card border border-slate-100 p-4 relative min-w-0 ${fill ? 'block w-full h-full' : 'snap-start shrink-0 w-40 md:w-auto'} ${className}`}>
     {alert && <span className="absolute top-3 right-3 w-2.5 h-2.5 rounded-full bg-orange-500" aria-hidden="true" />}
     <span className={`w-11 h-11 rounded-xl flex items-center justify-center ${tint}`}>{icon}</span>
     <span className="block mt-3 text-sm font-bold text-slate-900">{title}</span>
@@ -36,6 +38,7 @@ export const NoticeBoardCard: React.FC<{
   latest?: { title: string; body: string; date: string; priority?: 'NORMAL' | 'IMPORTANT' | 'EMERGENCY' } | null;
   className?: string;
 }> = ({ to, heading, viewAll, emptyText, latest, className }) => {
+  const { t } = useTranslation();
   const isEmergency = latest?.priority === 'EMERGENCY';
   return (
     <Link
@@ -52,7 +55,7 @@ export const NoticeBoardCard: React.FC<{
           {heading}
           {isEmergency && (
             <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-              Urgent
+              {t('alerts.urgent')}
             </span>
           )}
         </span>

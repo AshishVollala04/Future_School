@@ -7,13 +7,13 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Bell, ChevronRight, Megaphone, MessageSquare } from 'lucide-react';
 import { useScope } from '../../../hooks/useScope';
 import { useQuery } from '../../../hooks/useQuery';
 import { teacherCommsService } from '../../../services/teacherCommsService';
 import { communicationService } from '../../../services/communicationService';
 import { AlertsSeen, lastMessageAt, teacherAlerts, waitingThreads } from '../../../services/teacherAlertsService';
-import { onStaffDataChanged } from '../../../app/staffEvents';
 import { formatDate } from '../../../utils/date';
 
 const PRIORITY_PILL: Record<string, string> = {
@@ -23,35 +23,21 @@ const PRIORITY_PILL: Record<string, string> = {
 };
 
 export const TeacherBell: React.FC = () => {
+  const { t, i18n } = useTranslation();
   const scope = useScope();
   const location = useLocation();
-  const inbox = useQuery(() => teacherCommsService.inbox(scope), [scope.schoolId, scope.userId]);
-  const notices = useQuery(() => communicationService.getNotices(scope), [scope.schoolId, scope.userId]);
+  const inbox = useQuery(() => teacherCommsService.inbox(scope), [scope.schoolId, scope.userId], {
+    refreshOnDataChange: true,
+    refreshIntervalMs: 60_000
+  });
+  const notices = useQuery(() => communicationService.getNotices(scope), [scope.schoolId, scope.userId], {
+    refreshOnDataChange: true,
+    refreshIntervalMs: 60_000
+  });
   const [seen, setSeen] = useState<AlertsSeen>(() => teacherAlerts.getSeen(scope));
   // What counted as "seen" when the dropdown opened, so the new items stay highlighted while it is open.
   const [openedWith, setOpenedWith] = useState<AlertsSeen | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-
-  // Fresh counts on every page change and after any staff action (reply, post, ...).
-  const reloadInbox = inbox.reload;
-  const reloadNotices = notices.reload;
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    reloadInbox();
-    reloadNotices();
-  }, [location.pathname, reloadInbox, reloadNotices]);
-  useEffect(
-    () =>
-      onStaffDataChanged(() => {
-        reloadInbox();
-        reloadNotices();
-      }),
-    [reloadInbox, reloadNotices]
-  );
 
   const threads = inbox.data ?? [];
   const allNotices = notices.data ?? [];
@@ -107,7 +93,7 @@ export const TeacherBell: React.FC = () => {
 
   const waiting = waitingThreads(threads).slice(0, 5);
   const latestNotices = [...allNotices].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)).slice(0, 4);
-  const newMsg = new Set((openedWith ? teacherAlerts.unreadMessages(threads, openedWith) : []).map(t => t.id));
+  const newMsg = new Set((openedWith ? teacherAlerts.unreadMessages(threads, openedWith) : []).map(x => x.id));
   const newNotice = new Set((openedWith ? teacherAlerts.unreadNotices(allNotices, openedWith) : []).map(n => n.id));
 
   return (
@@ -115,7 +101,7 @@ export const TeacherBell: React.FC = () => {
       <button
         type="button"
         onClick={toggle}
-        aria-label={count ? `Alerts, ${count} new` : 'Alerts'}
+        aria-label={count ? t('teacher.bell.labelNew', { count }) : t('teacher.bell.label')}
         aria-expanded={open}
         aria-haspopup="dialog"
         className="relative w-10 h-10 rounded-full flex items-center justify-center text-white bg-white/15 hover:bg-white/25 border border-white/30"
@@ -131,36 +117,36 @@ export const TeacherBell: React.FC = () => {
       {open && (
         <div
           role="dialog"
-          aria-label="Alerts"
+          aria-label={t('teacher.bell.label')}
           className="fixed left-3 right-3 top-[4.5rem] sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 z-50 bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden fs-rise"
         >
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <p className="font-bold">Alerts</p>
-            <button type="button" onClick={close} className="text-sm font-semibold text-slate-500 hover:text-slate-800">Close</button>
+            <p className="font-bold">{t('teacher.bell.label')}</p>
+            <button type="button" onClick={close} className="text-sm font-semibold text-slate-500 hover:text-slate-800">{t('teacher.bell.close')}</button>
           </div>
 
           <div className="max-h-[70vh] overflow-y-auto">
             <section className="p-3">
-              <p className="px-1 pb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Messages from parents</p>
+              <p className="px-1 pb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">{t('teacher.bell.messagesHeading')}</p>
               {waiting.length === 0 ? (
-                <p className="px-1 py-2 text-sm text-slate-500">No messages waiting for a reply.</p>
+                <p className="px-1 py-2 text-sm text-slate-500">{t('teacher.bell.noWaiting')}</p>
               ) : (
                 <ul className="space-y-1">
-                  {waiting.map(t => {
-                    const lastMsg = t.messages[t.messages.length - 1];
+                  {waiting.map(th => {
+                    const lastMsg = th.messages[th.messages.length - 1];
                     return (
-                      <li key={t.id}>
-                        <Link to="/teacher/messages" className={`flex gap-3 p-2.5 rounded-xl hover:bg-slate-50 ${newMsg.has(t.id) ? 'bg-orange-50' : ''}`}>
+                      <li key={th.id}>
+                        <Link to="/teacher/messages" className={`flex gap-3 p-2.5 rounded-xl hover:bg-slate-50 ${newMsg.has(th.id) ? 'bg-orange-50' : ''}`}>
                           <span className="w-9 h-9 shrink-0 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center"><MessageSquare className="w-4 h-4" /></span>
                           <span className="flex-1 min-w-0">
                             <span className="flex items-center gap-1.5">
-                              <span className="font-semibold text-sm truncate">{t.studentName ?? 'Parent'}{t.classLabel ? ` · ${t.classLabel}` : ''}</span>
-                              {newMsg.has(t.id) && <span className="shrink-0 px-1.5 rounded bg-orange-500 text-white text-[10px] font-bold">NEW</span>}
+                              <span className="font-semibold text-sm truncate">{th.studentName ?? t('teacher.bell.parentFallback')}{th.classLabel ? ` · ${th.classLabel}` : ''}</span>
+                              {newMsg.has(th.id) && <span className="shrink-0 px-1.5 rounded bg-orange-500 text-white text-[10px] font-bold">{t('teacher.bell.newTag')}</span>}
                             </span>
-                            <span className="block text-xs font-medium text-slate-700 truncate">{t.subject}</span>
+                            <span className="block text-xs font-medium text-slate-700 truncate">{th.subject}</span>
                             <span className="block text-xs text-slate-500 truncate">{lastMsg?.body}</span>
                           </span>
-                          <span className="text-[11px] text-slate-400 shrink-0">{formatDate(lastMessageAt(t).slice(0, 10))}</span>
+                          <span className="text-[11px] text-slate-400 shrink-0">{formatDate(lastMessageAt(th).slice(0, 10), i18n.language)}</span>
                         </Link>
                       </li>
                     );
@@ -168,14 +154,14 @@ export const TeacherBell: React.FC = () => {
                 </ul>
               )}
               <Link to="/teacher/messages" className="mt-1 flex items-center justify-end gap-0.5 px-1 text-sm font-semibold text-blue-700">
-                Open messages <ChevronRight className="w-4 h-4" />
+                {t('teacher.bell.openMessages')} <ChevronRight className="w-4 h-4" />
               </Link>
             </section>
 
             <section className="p-3 border-t border-slate-100">
-              <p className="px-1 pb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">School notices</p>
+              <p className="px-1 pb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">{t('teacher.bell.noticesHeading')}</p>
               {latestNotices.length === 0 ? (
-                <p className="px-1 py-2 text-sm text-slate-500">No notices yet.</p>
+                <p className="px-1 py-2 text-sm text-slate-500">{t('teacher.bell.noNotices')}</p>
               ) : (
                 <ul className="space-y-1">
                   {latestNotices.map(n => (
@@ -185,11 +171,11 @@ export const TeacherBell: React.FC = () => {
                         <span className="flex-1 min-w-0">
                           <span className="flex items-center gap-1.5">
                             <span className="font-semibold text-sm truncate">{n.title}</span>
-                            {newNotice.has(n.id) && <span className="shrink-0 px-1.5 rounded bg-orange-500 text-white text-[10px] font-bold">NEW</span>}
+                            {newNotice.has(n.id) && <span className="shrink-0 px-1.5 rounded bg-orange-500 text-white text-[10px] font-bold">{t('teacher.bell.newTag')}</span>}
                           </span>
                           <span className="flex items-center gap-1.5 mt-0.5">
-                            <span className={`px-1.5 rounded text-[10px] font-bold ${PRIORITY_PILL[n.priority]}`}>{n.priority.toLowerCase()}</span>
-                            <span className="text-[11px] text-slate-400">{formatDate(n.publishedAt.slice(0, 10))}</span>
+                            <span className={`px-1.5 rounded text-[10px] font-bold ${PRIORITY_PILL[n.priority]}`}>{t(`teacher.notices.priorityLabel.${n.priority}`)}</span>
+                            <span className="text-[11px] text-slate-400">{formatDate(n.publishedAt.slice(0, 10), i18n.language)}</span>
                           </span>
                         </span>
                       </Link>
@@ -198,7 +184,7 @@ export const TeacherBell: React.FC = () => {
                 </ul>
               )}
               <Link to="/teacher/notices" className="mt-1 flex items-center justify-end gap-0.5 px-1 text-sm font-semibold text-blue-700">
-                All notices <ChevronRight className="w-4 h-4" />
+                {t('teacher.bell.allNotices')} <ChevronRight className="w-4 h-4" />
               </Link>
             </section>
           </div>

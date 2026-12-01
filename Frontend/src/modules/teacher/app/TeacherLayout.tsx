@@ -8,6 +8,7 @@
  * an SMS code, this device is trusted, so next time the PIN alone is enough (no SMS).
  */
 import React, { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../context/AuthContext';
 import { useTenant } from '../../../context/TenantContext';
 import { BookOpenCheck, DoorOpen, CalendarCheck, CalendarOff, ClipboardList, FileCheck2, FileEdit, Home, KeyRound, Megaphone, MessageSquare, NotebookPen, ShieldCheck, UserCheck } from 'lucide-react';
@@ -15,7 +16,6 @@ import { TeacherBell } from './TeacherBell';
 import { StaffShell, StaffNavGroup, StaffNavItem } from '../../../components/layout/StaffShell';
 import { useScope } from '../../../hooks/useScope';
 import { useQuery } from '../../../hooks/useQuery';
-import { useReloadOnDataChange } from '../../../hooks/useReloadOnDataChange';
 import { academicsService } from '../../../services/academicsService';
 import { leaveService } from '../../../services/leaveService';
 import { ErrorState, LoadingBlock } from '../../../components/common/States';
@@ -31,7 +31,7 @@ export const TeacherLayout: React.FC = () => {
   const ready = pin.status === 'ready' && !(pin.data.setupRequired ?? !pin.data.pinSet);
   const smsSession = Boolean(session?.authMethods.includes('SMS_OTP'));
   useEffect(() => {
-    if (ready && !wasReadyRef.current && tenant.status === 'error') {
+    if (ready && !wasReadyRef.current && tenant.status !== 'ready') {
       reloadTenant();
     }
     wasReadyRef.current = ready;
@@ -61,72 +61,59 @@ export const TeacherLayout: React.FC = () => {
 };
 
 const TeacherPortal: React.FC = () => {
+  const { t } = useTranslation();
   const scope = useScope();
   const a = useQuery(() => academicsService.getTeacherAssignments(scope), [scope.schoolId, scope.userId]);
   const ct = a.data?.classTeacherOf ?? null;
   const leaves = useQuery(
-    () => (ct ? leaveService.listForClass(scope, ct.id) : Promise.resolve({ ok: true as const, data: [] })),
-    [scope.schoolId, ct?.id]
+    () => leaveService.listForClass(scope, ct!.id),
+    [scope.schoolId, ct?.id],
+    { enabled: Boolean(ct), refreshOnDataChange: true }
   );
-  // The leave-request badge drops as soon as the Class Teacher decides one.
-  useReloadOnDataChange(leaves.reload);
   if (a.status === 'loading') return <div className="p-6"><LoadingBlock /></div>;
 
   const pendingLeave = (leaves.data ?? []).filter(l => l.status === 'PENDING').length;
   const groups: StaffNavGroup[] = [
     {
-      title: 'My Teaching',
+      title: t('teacher.nav.teaching'),
       items: [
-        { to: '/teacher/today', label: 'Today', icon: Home },
-        { to: '/teacher/marks', label: 'Marks entry', icon: NotebookPen },
-        { to: '/teacher/homework', label: 'Homework', icon: BookOpenCheck },
-        { to: '/teacher/messages', label: 'Messages from parents', icon: MessageSquare },
-        { to: '/teacher/notices', label: 'Notices', icon: Megaphone },
-        { to: '/teacher/corrections', label: 'Result corrections', icon: FileEdit },
-        { to: '/teacher/my-leave', label: 'My leave', icon: CalendarOff },
-        { to: '/teacher/pin', label: 'Sign-in PIN', icon: KeyRound }
+        { to: '/teacher/today', label: t('teacher.nav.today'), icon: Home },
+        { to: '/teacher/marks', label: t('teacher.nav.marks'), icon: NotebookPen },
+        { to: '/teacher/homework', label: t('teacher.nav.homework'), icon: BookOpenCheck },
+        { to: '/teacher/messages', label: t('teacher.nav.messages'), icon: MessageSquare },
+        { to: '/teacher/notices', label: t('teacher.nav.notices'), icon: Megaphone },
+        { to: '/teacher/corrections', label: t('teacher.nav.corrections'), icon: FileEdit },
+        { to: '/teacher/my-leave', label: t('teacher.nav.myLeave'), icon: CalendarOff },
+        { to: '/teacher/pin', label: t('teacher.nav.pin'), icon: KeyRound }
       ]
     }
   ];
   if (ct) {
     groups.push({
-      title: `My Class Teacher Responsibility · ${ct.grade}-${ct.section}`,
+      title: t('teacher.nav.ctHat', { grade: ct.grade, section: ct.section }),
       items: [
-        { to: '/teacher/attendance', label: 'Attendance register', icon: CalendarCheck },
-        { to: '/teacher/leave-requests', label: 'Leave requests', icon: UserCheck, badge: pendingLeave },
-        { to: '/teacher/class-results', label: 'Marks review & report cards', icon: ClipboardList },
-        { to: '/teacher/hall-tickets', label: 'Hall ticket release', icon: ShieldCheck },
-        { to: '/teacher/gate', label: 'Pickup gate check', icon: DoorOpen }
+        { to: '/teacher/attendance', label: t('teacher.nav.attendance'), icon: CalendarCheck },
+        { to: '/teacher/leave-requests', label: t('teacher.nav.leaveRequests'), icon: UserCheck, badge: pendingLeave },
+        { to: '/teacher/class-results', label: t('teacher.nav.classResults'), icon: ClipboardList },
+        { to: '/teacher/hall-tickets', label: t('teacher.nav.hallTickets'), icon: ShieldCheck },
+        { to: '/teacher/gate', label: t('teacher.nav.gate'), icon: DoorOpen }
       ]
     });
   }
   const bottom: StaffNavItem[] = [
-    { to: '/teacher/today', label: 'Today', icon: Home },
-    ...(ct ? [{ to: '/teacher/attendance', label: 'Attendance', icon: CalendarCheck }] : []),
-    { to: '/teacher/marks', label: 'Marks', icon: NotebookPen },
-    ...(ct ? [{ to: '/teacher/class-results', label: 'Results', icon: FileCheck2 }] : [])
-  ];
-  // Mobile drawer: only what the bottom bar, the Today cards and the in-page links don't already reach.
-  // (Marks, attendance, results: bottom bar. Homework, messages, leave requests, hall tickets: Today cards.
-  //  Result corrections: a link inside Marks entry and Marks review.) No section title.
-  const drawerGroups: StaffNavGroup[] = [
-    {
-      title: '',
-      items: [
-        { to: '/teacher/notices', label: 'Notices', icon: Megaphone },
-        { to: '/teacher/my-leave', label: 'My leave', icon: CalendarOff },
-        { to: '/teacher/pin', label: 'Sign-in PIN', icon: KeyRound }
-      ]
-    }
+    { to: '/teacher/today', label: t('teacher.nav.today'), icon: Home },
+    ...(ct ? [{ to: '/teacher/attendance', label: t('teacher.nav.bottomAttendance'), icon: CalendarCheck }] : []),
+    { to: '/teacher/marks', label: t('teacher.nav.bottomMarks'), icon: NotebookPen },
+    ...(ct ? [{ to: '/teacher/class-results', label: t('teacher.nav.bottomResults'), icon: FileCheck2 }] : [])
   ];
   return (
     <StaffShell
       groups={groups}
       bottom={bottom}
-      drawerGroups={drawerGroups}
+      drawerGroups={groups}
       showMoreInBottomNav={false}
       headerExtra={<TeacherBell />}
-      roleLabel={ct ? `Class Teacher ${ct.grade}-${ct.section}` : 'Subject Teacher'}
+      roleLabel={ct ? t('teacher.roleClass', { grade: ct.grade, section: ct.section }) : t('teacher.roleSubject')}
     />
   );
 };

@@ -19,6 +19,7 @@ import { AccessDenied, guarded, RuleError } from './mock/guard';
 import { auditService } from './auditService';
 import { todayISO } from '../utils/date';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { ApiMarksService } from './api/staffApiServices';
 
 export interface SheetSummary {
@@ -388,4 +389,14 @@ class MockMarksService implements MarksService {
   }
 }
 
-export const marksService: MarksService = USE_BACKEND ? new ApiMarksService() : new MockMarksService();
+function dedupeMarks(base: MarksService): MarksService {
+  return {
+    ...base,
+    listMySheets: createScopedDeduper(s => base.listMySheets(s), undefined, 3000),
+    openAssessments: createScopedDeduper((s, grade?: number) => base.openAssessments(s, grade), g => String(g ?? ''), 5000),
+    listClassSheets: createScopedDeduper((s, a: string, c: string) => base.listClassSheets(s, a, c), (a, c) => `${a}:${c}`, 3000),
+    listReportCards: createScopedDeduper((s, a: string, c: string) => base.listReportCards(s, a, c), (a, c) => `${a}:${c}`, 3000)
+  };
+}
+
+export const marksService: MarksService = USE_BACKEND ? dedupeMarks(new ApiMarksService()) : new MockMarksService();

@@ -9,6 +9,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { UserProfile, UserRole, ChildInfo } from '../types/roles';
 import { AuthSession, StepUpPurpose } from '../types/session';
 import { authService } from '../services/authService';
+import { clearScopedDedupeCaches } from '../services/dedupeCall';
 import { sessionCache } from '../services/sessionCache';
 
 export interface SensitiveActionState {
@@ -59,6 +60,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const onUnauthorized = () => {
       authService.logout();
+      clearScopedDedupeCaches();
       sessionCache.clearAll();
       setSession(null);
     };
@@ -70,6 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const syncFromStorage = () => {
       const next = authService.restoreSession();
+      clearScopedDedupeCaches();
       sessionCache.clearAll();
       setSensitiveActionState(null);
       setSession(next);
@@ -92,6 +95,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [session]);
 
   const startSession = useCallback((next: AuthSession) => {
+    clearScopedDedupeCaches();
     sessionCache.clearAll();
     setSensitiveActionState(null);
     setSession(next);
@@ -99,6 +103,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = useCallback(() => {
     authService.logout(session?.sessionId);
+    clearScopedDedupeCaches();
     sessionCache.clearAll();
     setSensitiveActionState(null);
     setSession(null);
@@ -110,6 +115,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await authService.switchChild(session.sessionId, studentId);
       if (!res.ok) return false;
       // Nothing from the previous child (or school) may survive the switch.
+      clearScopedDedupeCaches();
       sessionCache.clearAll();
       setSensitiveActionState(null);
       setSession(res.data);

@@ -43,7 +43,7 @@ export const ParentShell: React.FC = () => {
   const ready = pin.status === 'ready' && !(pin.data.setupRequired ?? !pin.data.pinSet);
   const smsSession = Boolean(session?.authMethods.includes('SMS_OTP'));
   useEffect(() => {
-    if (ready && !wasReadyRef.current && tenant.status === 'error') {
+    if (ready && !wasReadyRef.current && tenant.status !== 'ready') {
       reloadTenant();
     }
     wasReadyRef.current = ready;

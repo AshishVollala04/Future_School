@@ -24,6 +24,7 @@ import {
   StepUpPurpose
 } from '../types/session';
 import { storage, storageKeys } from './storage';
+import { clearScopedDedupeCaches, createScopedDeduper } from './dedupeCall';
 
 const SESSION_KEY = storageKeys.auth('session');
 /** The trusted-device token lives only on this device (the server keeps a hash). Kept across sign-out. One per role. */
@@ -401,19 +402,25 @@ export class ApiAuthService implements AuthService {
 
   // ------------------------------------------------------------------ teacher sign-in PIN
 
-  getMyPin(_scope: Scope) {
-    return this.raw<TeacherPinStatus>('GET', '/api/staff/pin');
+  private readonly dedupedMyPin = createScopedDeduper((_s: Scope) => this.raw<TeacherPinStatus>('GET', '/api/staff/pin'), undefined, 2000);
+
+  getMyPin(scope: Scope) {
+    return this.dedupedMyPin(scope);
   }
 
-  setMyPin(_scope: Scope, pin: string, stepUpToken?: string) {
-    return this.raw<TeacherPinStatus>('POST', '/api/staff/pin', stepUpToken ? { pin, stepUpToken } : { pin });
+  async setMyPin(_scope: Scope, pin: string, stepUpToken?: string) {
+    const r = await this.raw<TeacherPinStatus>('POST', '/api/staff/pin', stepUpToken ? { pin, stepUpToken } : { pin });
+    if (r.ok) clearScopedDedupeCaches();
+    return r;
   }
 
   listTeacherPins(_scope: Scope) {
     return this.raw<TeacherPinRow[]>('GET', '/api/office/teacher-pins');
   }
 
-  resetTeacherPin(_scope: Scope, membershipId: string, reason: string, stepUpToken: string) {
-    return this.raw<TeacherPinStatus>('POST', `/api/office/teacher-pins/${encodeURIComponent(membershipId)}/reset`, { reason, stepUpToken });
+  async resetTeacherPin(_scope: Scope, membershipId: string, reason: string, stepUpToken: string) {
+    const r = await this.raw<TeacherPinStatus>('POST', `/api/office/teacher-pins/${encodeURIComponent(membershipId)}/reset`, { reason, stepUpToken });
+    if (r.ok) clearScopedDedupeCaches();
+    return r;
   }
 }

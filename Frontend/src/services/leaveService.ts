@@ -11,6 +11,7 @@ import { AccessDenied, guarded, RuleError, studentInScope } from './mock/guard';
 import { auditService } from './auditService';
 import { addDaysISO, daysBetween, todayISO } from '../utils/date';
 import { USE_BACKEND } from '../app/backendConfig';
+import { createScopedDeduper } from './dedupeCall';
 import { ApiLeaveService } from './api/leaveApiServices';
 
 export interface LeaveService {
@@ -119,7 +120,14 @@ class MockLeaveService implements LeaveService {
   }
 }
 
-export const leaveService: LeaveService = USE_BACKEND ? new ApiLeaveService() : new MockLeaveService();
+function dedupeLeave(base: LeaveService): LeaveService {
+  return {
+    ...base,
+    listForClass: createScopedDeduper((s, classSectionId: string) => base.listForClass(s, classSectionId), id => id, 3000)
+  };
+}
+
+export const leaveService: LeaveService = USE_BACKEND ? dedupeLeave(new ApiLeaveService()) : new MockLeaveService();
 
 /** Approved leave covering a date (used as register context). */
 export function approvedLeaveOn(leaves: LeaveRequest[], studentId: string, date = todayISO()) {

@@ -13,6 +13,7 @@ import { useAuth } from './AuthContext';
 import { SchoolProfile } from '../types/school';
 import { schoolProfileService } from '../services/schoolProfileService';
 import { BoardProfile, getBoardProfile } from '../services/boardProfileService';
+import { USE_BACKEND } from '../app/backendConfig';
 import { onStaffDataChanged } from '../app/staffEvents';
 
 type TenantState =
@@ -40,13 +41,26 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const schoolId = session?.schoolId ?? null;
   const [state, setState] = useState<TenantState>({ status: 'none' });
   const [tick, setTick] = useState(0);
-  const reload = useCallback(() => setTick(t => t + 1), []);
+  const [pinConfirmedSessionId, setPinConfirmedSessionId] = useState<string | null>(null);
+  const needsInitialPin = Boolean(
+    USE_BACKEND &&
+      session &&
+      (session.role === 'TEACHER' || session.role === 'PARENT') &&
+      (session.authMethods.includes('PIN_RESET') || (!session.authMethods.includes('PIN') && !session.authMethods.includes('DEVICE')))
+  );
+  const pinBlocked = needsInitialPin && pinConfirmedSessionId !== session?.sessionId;
+
+  const reload = useCallback(() => {
+    if (session?.sessionId) setPinConfirmedSessionId(session.sessionId);
+    setTick(t => t + 1);
+  }, [session?.sessionId]);
 
   useEffect(() => {
     if (!schoolId) {
       setState({ status: 'none' });
       return;
     }
+    if (pinBlocked) return;
     let live = true;
     setState(prev => (prev.status === 'ready' && prev.schoolId === schoolId ? prev : { status: 'loading', schoolId }));
     schoolProfileService.getProfile(schoolId).then(r => {
@@ -62,11 +76,11 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       live = false;
     };
-  }, [schoolId, tick]);
+  }, [schoolId, pinBlocked, tick]);
 
   // Recover automatically from transient/pre-PIN errors when the tab regains connectivity, focus, or after saves.
   useEffect(() => {
-    if (!schoolId) return;
+    if (!schoolId || pinBlocked) return;
     const recover = () => {
       if (document.visibilityState === 'hidden') return;
       if (state.status === 'error') reload();
@@ -84,7 +98,7 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       window.removeEventListener('online', onOnline);
       unsubData();
     };
-  }, [schoolId, state.status, reload]);
+  }, [schoolId, pinBlocked, state.status, reload]);
 
   useEffect(() => {
     const root = document.documentElement;

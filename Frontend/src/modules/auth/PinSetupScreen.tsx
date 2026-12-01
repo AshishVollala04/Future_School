@@ -9,22 +9,25 @@ import { KeyRound } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Result } from '../../types/session';
 import { ErrorBox, PrimaryButton, inputClass } from './authUi';
-import { pinWeakness } from '../../utils/pin';
+import { pinWeaknessReason } from '../../utils/pin';
 
 const digits = (v: string) => v.replace(/\D/g, '').slice(0, 4);
 
-/** Two PIN boxes + the rule hint. onSubmit gets a PIN that passed the local rule and matches. */
+/** Two PIN boxes + live inline rule/mismatch feedback. */
 export const PinForm: React.FC<{ title: string; button: string; busy?: boolean; onSubmit: (pin: string) => void; error: string | null; setError: (e: string | null) => void }> = ({
   title, button, busy, onSubmit, error, setError
 }) => {
   const { t } = useTranslation();
   const [pin, setPin] = useState('');
   const [again, setAgain] = useState('');
+  const weakReason = pin.length === 4 ? pinWeaknessReason(pin) : null;
+  const mismatch = pin.length === 4 && again.length === 4 && pin !== again;
+  const weakInline = weakReason ? t(`pin.weak.${weakReason}`) : null;
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    const weak = pinWeakness(pin);
-    if (weak) return setError(weak);
+    const reason = pinWeaknessReason(pin);
+    if (reason) return setError(t(`pin.weak.${reason}`));
     if (pin !== again) return setError(t('pin.mismatch'));
     onSubmit(pin);
     setPin('');
@@ -38,15 +41,17 @@ export const PinForm: React.FC<{ title: string; button: string; busy?: boolean; 
         <div className="grid grid-cols-2 gap-2">
           <label className="block">
             <span className="block text-sm font-semibold mb-1">{t('pin.new')}</span>
-            <input type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={e => setPin(digits(e.target.value))} className={`${inputClass} tracking-[0.5em] text-center`} />
+            <input type="password" inputMode="numeric" autoComplete="new-password" value={pin} onChange={e => { setPin(digits(e.target.value)); setError(null); }} className={`${inputClass} tracking-[0.5em] text-center`} />
           </label>
           <label className="block">
             <span className="block text-sm font-semibold mb-1">{t('pin.again')}</span>
-            <input type="password" inputMode="numeric" autoComplete="new-password" value={again} onChange={e => setAgain(digits(e.target.value))} className={`${inputClass} tracking-[0.5em] text-center`} />
+            <input type="password" inputMode="numeric" autoComplete="new-password" value={again} onChange={e => { setAgain(digits(e.target.value)); setError(null); }} className={`${inputClass} tracking-[0.5em] text-center`} />
           </label>
         </div>
+        {weakInline && <p role="alert" className="text-xs font-medium text-rose-700">{weakInline}</p>}
+        {!weakInline && mismatch && <p role="alert" className="text-xs font-medium text-rose-700">{t('pin.mismatch')}</p>}
         <p className="text-xs text-slate-500">{t('pin.rules')}</p>
-        <PrimaryButton type="submit" loading={busy} disabled={pin.length !== 4 || again.length !== 4}>{button}</PrimaryButton>
+        <PrimaryButton type="submit" loading={busy} disabled={pin.length !== 4 || again.length !== 4 || Boolean(weakReason) || mismatch}>{button}</PrimaryButton>
       </div>
     </form>
   );
@@ -79,7 +84,7 @@ export const PinSetupScreen: React.FC<{ resetting?: boolean; save: (pin: string)
         <p className="text-sm text-slate-700">{resetting ? t('pin.resetHelp') : t('pin.setupHelp')} {t('pin.noSmsNextTime')}</p>
         <PinForm title={t('pin.choose')} button={t('pin.setContinue')} busy={busy} onSubmit={submit} error={error} setError={setError} />
         <p className="text-xs text-slate-500">{t('pin.forgotLater')}</p>
-        <button onClick={logout} className="min-h-11 px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold">{t('nav.logout')}</button>
+        <button onClick={logout} className="min-h-11 px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold">{t('staff.signOut')}</button>
       </div>
     </div>
   );
