@@ -226,4 +226,45 @@ await check('a successful save signals "data changed" so badges refresh; reads a
   assert.deepEqual(events, [], 'a refused save changes nothing');
 });
 
+await check('parent read services dedupe repeat GETs and bust cache on save', async () => {
+  const listeners: Array<() => void> = [];
+  (globalThis as Record<string, unknown>).Event = class { type: string; constructor(type: string) { this.type = type; } };
+  (globalThis as Record<string, unknown>).window = {
+    localStorage: localStorageShim,
+    location: { hostname: 'localhost', origin: 'http://localhost:3000' },
+    addEventListener: (_type: string, fn: () => void) => listeners.push(fn),
+    removeEventListener: (_type: string, fn: () => void) => {
+      const i = listeners.indexOf(fn);
+      if (i >= 0) listeners.splice(i, 1);
+    },
+    dispatchEvent: (e: { type?: string }) => {
+      events.push(e.type ?? '');
+      for (const fn of listeners) fn();
+      return true;
+    }
+  };
+  const { feeService } = await import('../../src/services/feeService.ts');
+  const { leaveService } = await import('../../src/services/leaveService.ts');
+  const parentScope = { schoolId: 'FS', userId: 'GRD-FS-1', role: 'PARENT' as const, studentId: 'STU-FS-1' };
+
+  recorded.length = 0;
+  nextResponse = { status: 200, body: { instalments: [], totalCharged: 0, totalConcession: 0, totalPaid: 0, totalOutstanding: 0, overdueAmount: 0 } };
+  await feeService.getSummary(parentScope);
+  await feeService.getSummary(parentScope);
+  assert.equal(recorded.length, 1, 'repeat fee summary read is coalesced');
+
+  recorded.length = 0;
+  nextResponse = { status: 200, body: [] };
+  await leaveService.listForChild(parentScope);
+  await leaveService.listForChild(parentScope);
+  assert.equal(recorded.length, 1, 'repeat leave list read is coalesced');
+
+  nextResponse = { status: 200, body: { id: 'LV-1', status: 'PENDING' } };
+  await leaveService.apply(parentScope, { fromDate: '2026-12-10', toDate: '2026-12-10', kind: 'SICK', reason: 'Rest at home' });
+  nextResponse = { status: 200, body: [{ id: 'LV-1', status: 'PENDING' }] };
+  const after = await leaveService.listForChild(parentScope);
+  assert.equal(after.ok, true);
+  assert.equal(recorded.length, 3, 'save busted the dedupe cache so next read fetches fresh data');
+});
+
 if (passed === 0) process.exit(1);

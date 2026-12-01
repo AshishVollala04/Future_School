@@ -158,4 +158,12 @@ class ParentPinTest {
         assertEquals(403, api.post("/api/parent/fees/orders", Map.of("amount", 1000), s).get("_status").asInt());
         assertEquals(403, api.post("/api/auth/step-up/pin", Map.of("purpose", "PICKUP_AUTHORIZATION", "pin", Api.DEMO_PIN), api.teacher("9848012345", "GVS")).get("_status").asInt());
     }
+
+    @Test
+    @Order(6)
+    void forgettingParentTrustedDeviceStopsPinLogin() throws Exception {
+        assertEquals(200, pinLogin(device, Api.DEMO_PIN).get("_status").asInt());
+        assertEquals(200, api.post("/api/auth/parent/device/forget", Map.of("deviceToken", device)).get("_status").asInt());
+        assertEquals("DEVICE_UNKNOWN", pinLogin(device, Api.DEMO_PIN).get("code").asText());
+    }
 }

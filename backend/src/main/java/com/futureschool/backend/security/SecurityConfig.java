@@ -83,7 +83,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/otp/request", "/api/auth/otp/resend",
                                 "/api/auth/parent/verify", "/api/auth/parent/session",
                                 "/api/auth/teacher/verify", "/api/auth/teacher/session",
-                                "/api/auth/teacher/pin-login", "/api/auth/teacher/device/forget", "/api/auth/parent/pin-login",
+                                "/api/auth/teacher/pin-login", "/api/auth/teacher/device/forget",
+                                "/api/auth/parent/pin-login", "/api/auth/parent/device/forget",
                                 "/api/auth/idp/start", "/api/auth/idp/complete",
                                 "/api/auth/staff/password", "/api/auth/staff/verify", "/api/auth/staff/session").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/invitations/*").permitAll()

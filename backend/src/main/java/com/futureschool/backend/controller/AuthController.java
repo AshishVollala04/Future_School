@@ -168,7 +168,7 @@ public class AuthController {
         return run(() -> devices.trust(p.account(), p.membership(), p.session(), b == null ? null : str(b, "label")));
     }
 
-    @PostMapping("/teacher/device/forget")
+    @PostMapping({"/teacher/device/forget", "/parent/device/forget"})
     @Operation(summary = "Stop trusting this device (the device token proves it)")
     public ResponseEntity<?> forgetDevice(@RequestBody Map<String, String> b) {
         devices.forget(str(b, "deviceToken"));
