@@ -7,6 +7,7 @@ const { timetableAdminService } = await import(u('services/timetableAdminService
 const { academicsService } = await import(u('services/academicsService.ts'));
 const { feeDeskService } = await import(u('services/feeDeskService.ts'));
 const { auditService } = await import(u('services/auditService.ts'));
+const { staffService } = await import(u('services/staffService.ts'));
 const { addDaysISO, todayISO } = await import(u('utils/date.ts'));
 let fails = 0;
 const check = (n: string, c: boolean, x?: any) => { if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : '  -> ' + JSON.stringify(x))); };
@@ -80,5 +81,12 @@ const after: any = await feeDeskService.getDues(FIN);
 check('dues drop after cash', after.data.students.find((s: any) => s.student.id === 'GVS-2028-0117')?.outstanding === kavya.outstanding - 1000);
 check('future day book refused', ((await feeDeskService.getDayBook(FIN, addDaysISO(1))) as any).code === 'BAD_DATE');
 check('old day book empty', ((await feeDeskService.getDayBook(FIN, '2020-01-01')) as any).data.count === 0);
+
+// --- School overview: fee totals only for the Principal and FINANCE admins
+const PRIN = { schoolId: 'GVS', role: 'PRINCIPAL', userId: 'ACC-L-0001' } as any;
+const opsOv: any = await staffService.getOverview(OPS);
+check('ops admin overview has no fee totals', opsOv.ok && opsOv.data.finance === null && opsOv.data.attendance.classesTotal > 0, opsOv.data?.finance);
+check('finance admin overview has fee totals', ((await staffService.getOverview(FIN)) as any).data.finance?.charged > 0);
+check('principal overview has fee totals', ((await staffService.getOverview(PRIN)) as any).data.finance?.charged > 0);
 
 console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');

@@ -35,6 +35,9 @@ export function useQuery<T>(
   fnRef.current = fn;
   const optionsRef = useRef(options);
   optionsRef.current = options;
+  // A disabled query never fetches: not on mount, not on focus/visibility/interval refresh, not on reload().
+  const enabledRef = useRef(options?.enabled ?? true);
+  enabledRef.current = options?.enabled ?? true;
 
   const statusRef = useRef<QueryState<T>['status']>('loading');
   statusRef.current = state.status;
@@ -99,6 +102,7 @@ export function useQuery<T>(
     if (!autoRefresh && !refreshOnDataChange && refreshIntervalMs <= 0) return;
 
     const trigger = (force: boolean) => {
+      if (!enabledRef.current) return;
       if (document.visibilityState === 'hidden') return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       if (inFlightRef.current) return;
@@ -135,6 +139,8 @@ export function useQuery<T>(
     };
   }, [autoRefresh, refreshIntervalMs, refreshOnDataChange, minRefreshGapMs, run]);
 
-  const reload = useCallback(() => run(false), [run]);
+  const reload = useCallback(() => {
+    if (enabledRef.current) run(false);
+  }, [run]);
   return { ...state, reload } as QueryState<T> & { reload: () => void };
 }

@@ -8,6 +8,7 @@ import { TeacherLeave } from '../types/domain';
 import { getDb, saveDb } from '../mock/db';
 import { AccessDenied, guarded, RuleError } from './mock/guard';
 import { computeFeeLines } from './feeService';
+import { adminPermissions } from './mock/permissions';
 import { computeStatus } from './hallTicketService';
 import { auditService } from './auditService';
 import { addDaysISO, todayISO } from '../utils/date';
@@ -19,7 +20,8 @@ import { withApiTeacherLeave } from './api/leaveApiServices';
 export interface SchoolOverview {
   attendance: { date: string; classesTotal: number; morningTaken: number; afternoonTaken: number; presentPct: number | null };
   academics: { classLabel: string; classTeacher: string; assessment: string; subjectsAccepted: number; subjectsTotal: number; cards: Record<string, number>; published: boolean }[];
-  finance: { charged: number; concession: number; collected: number; outstanding: number; overdue: number; byInstalment: { label: string; due: number; collected: number }[] };
+  /** Null for an Admin without FINANCE: fee totals are for the Principal and finance Admins only. */
+  finance: null | { charged: number; concession: number; collected: number; outstanding: number; overdue: number; byInstalment: { label: string; due: number; collected: number }[] };
   hallTickets: { exam: string; startsOn: string; students: number; cleared: number; released: number }[];
   counts: { reportCards: number; corrections: number; teacherLeave: number; governance: number };
 }
@@ -142,7 +144,7 @@ class MockStaffService implements StaffService {
           presentPct: marks.length ? Math.round((present / marks.length) * 1000) / 10 : null
         },
         academics,
-        finance,
+        finance: scope.role === 'PRINCIPAL' || adminPermissions(scope).includes('FINANCE') ? finance : null,
         hallTickets,
         counts: {
           reportCards: db.reportCards.filter(c => c.status === 'SUBMITTED').length,

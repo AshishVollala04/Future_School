@@ -32,6 +32,7 @@ export const PrincipalHome: React.FC = () => {
   if (q.status === 'loading') return <LoadingBlock />;
   if (q.status === 'error') return <ErrorState message={q.error} onRetry={q.reload} />;
   const o = q.data;
+  const fin = o.finance; // always present for the Principal; null only for an Admin without FINANCE
 
   const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
@@ -79,19 +80,20 @@ export const PrincipalHome: React.FC = () => {
         </div>
       </Section>
 
+      {fin && (
       <Section title={t('principal.home.financialOverview')}>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           <Stat
             label={t('principal.home.collected')}
-            value={formatINR(o.finance.collected)}
-            hint={t('principal.home.pctNet', { pct: pct(o.finance.collected, o.finance.charged - o.finance.concession) })}
+            value={formatINR(fin.collected)}
+            hint={t('principal.home.pctNet', { pct: pct(fin.collected, fin.charged - fin.concession) })}
           />
-          <Stat label={t('principal.home.outstanding')} value={formatINR(o.finance.outstanding)} />
-          <Stat label={t('principal.home.overdue')} value={formatINR(o.finance.overdue)} />
-          <Stat label={t('principal.home.concessions')} value={formatINR(o.finance.concession)} />
+          <Stat label={t('principal.home.outstanding')} value={formatINR(fin.outstanding)} />
+          <Stat label={t('principal.home.overdue')} value={formatINR(fin.overdue)} />
+          <Stat label={t('principal.home.concessions')} value={formatINR(fin.concession)} />
         </div>
         <Panel className="p-3.5 space-y-2.5">
-          {o.finance.byInstalment.map(i => {
+          {fin.byInstalment.map(i => {
             const termMatch = /^Term\s+(\d+)$/i.exec(i.label.trim());
             const label = termMatch ? t('principal.home.term', { n: termMatch[1] }) : i.label;
             return (
@@ -108,6 +110,7 @@ export const PrincipalHome: React.FC = () => {
           })}
         </Panel>
       </Section>
+      )}
     </div>
   );
 };

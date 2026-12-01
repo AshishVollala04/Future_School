@@ -91,6 +91,11 @@ class GapFixesAndOnboardingTest {
         assertTrue(ov.get("finance").get("collected").asLong() > 0);
         assertEquals(4, ov.get("finance").get("byInstalment").size());
         assertTrue(ov.has("counts"));
+        // Fee totals only for the Principal and Admins with FINANCE; an ops Admin gets the rest but no money.
+        assertTrue(api.getJson("/api/staff/overview", aToken).get("finance").get("charged").asLong() > 0, "finance admin sees fees");
+        JsonNode opsOv = api.getJson("/api/staff/overview", oToken);
+        assertTrue(opsOv.get("finance").isNull(), "ops admin has no FINANCE: " + opsOv.get("finance"));
+        assertTrue(opsOv.get("attendance").get("classesTotal").asInt() >= 4, "the rest of the overview still works");
 
         // Work queue is permission-filtered for Admin and blocked for Principal
         assertEquals(403, api.status("/api/office/work-queue", pToken));

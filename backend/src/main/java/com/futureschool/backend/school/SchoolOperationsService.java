@@ -315,7 +315,9 @@ public class SchoolOperationsService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("attendance", attendance);
         out.put("academics", academics);
-        out.put("finance", finance);
+        // Fee totals only for the Principal and Admins with FINANCE (hiding it in the app is not enough).
+        boolean seesFinance = p.role() == UserRole.PRINCIPAL || GovernanceService.permissions(p).contains("FINANCE");
+        out.put("finance", seesFinance ? finance : null);
         out.put("hallTickets", hallTickets);
         out.put("counts", counts);
         return out;
